@@ -398,10 +398,7 @@ internal fun SettingsLayers(
     )
 }
 
-private fun defaultZoneCenterOf(
-    positions: List<MemberPosition>,
-    ownMemberId: String,
-): GeoPoint? {
+private fun defaultZoneCenterOf(positions: List<MemberPosition>, ownMemberId: String): GeoPoint? {
     val chosen = positions.firstOrNull { it.memberId == ownMemberId } ?: positions.firstOrNull()
     return chosen?.let { GeoPoint(it.latitude, it.longitude) }
 }
