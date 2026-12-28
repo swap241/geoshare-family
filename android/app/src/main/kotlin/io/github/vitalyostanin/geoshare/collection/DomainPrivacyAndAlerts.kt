@@ -50,8 +50,7 @@ enum class AlertType(val wireName: String) {
     ;
 
     companion object {
-        fun fromWireName(raw: String?): AlertType? =
-            entries.firstOrNull { it.wireName == raw }
+        fun fromWireName(raw: String?): AlertType? = entries.firstOrNull { it.wireName == raw }
     }
 }
 
@@ -208,16 +207,14 @@ fun shouldNotifyAlert(
     alert: IncomingAlert,
     currentUid: String,
     currentDeviceId: String? = null,
-): Boolean = when {
-    alert.type == AlertType.SIREN ->
-        alert.targetUid == currentUid &&
-            (currentDeviceId == null ||
-                alert.targetDeviceId == null ||
-                alert.targetDeviceId == currentDeviceId)
-
-    alert.actorUid == currentUid -> false
-
-    else -> true
+): Boolean {
+    if (alert.type == AlertType.SIREN) {
+        val sameDevice = currentDeviceId == null ||
+            alert.targetDeviceId == null ||
+            alert.targetDeviceId == currentDeviceId
+        return alert.targetUid == currentUid && sameDevice
+    }
+    return alert.actorUid != currentUid
 }
 
 /**
@@ -295,8 +292,6 @@ data class AlertDedupTracker(
     }
 }
 
-private fun roundHalfAwayFromZero(value: Double): Double =
-    sign(value) * floor(abs(value) + 0.5)
+private fun roundHalfAwayFromZero(value: Double): Double = sign(value) * floor(abs(value) + 0.5)
 
-private fun normalizeNegativeZero(value: Double): Double =
-    if (value == 0.0) 0.0 else value
+private fun normalizeNegativeZero(value: Double): Double = if (value == 0.0) 0.0 else value

@@ -85,11 +85,10 @@ fun sanitizeZoneName(raw: String): String? =
     raw.trim().takeIf { it.isNotEmpty() }?.take(GEOFENCE_MAX_NAME_LENGTH)
 
 /** True when [point] holds finite coordinates inside valid globe bounds. */
-fun isValidGeoPoint(point: GeoPoint): Boolean =
-    point.latitude.isFinite() &&
-        point.latitude in -MAX_LATITUDE..MAX_LATITUDE &&
-        point.longitude.isFinite() &&
-        point.longitude in -MAX_LONGITUDE..MAX_LONGITUDE
+fun isValidGeoPoint(point: GeoPoint): Boolean = point.latitude.isFinite() &&
+    point.latitude in -MAX_LATITUDE..MAX_LATITUDE &&
+    point.longitude.isFinite() &&
+    point.longitude in -MAX_LONGITUDE..MAX_LONGITUDE
 
 /**
  * Evaluates distance-based enter/exit transitions with hysteresis and per-(zoneId, eventType)

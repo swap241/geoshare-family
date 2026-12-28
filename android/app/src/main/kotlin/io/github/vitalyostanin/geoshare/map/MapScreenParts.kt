@@ -386,8 +386,10 @@ internal fun SettingsLayers(
         now = now,
         searches = searches,
         seenAt = positions.associate { it.positionId to it.knownAt },
-        defaultZoneCenter = (positions.firstOrNull { it.memberId == ownMemberId }
-            ?: positions.firstOrNull())?.let { GeoPoint(it.latitude, it.longitude) },
+        defaultZoneCenter = positions
+            .firstOrNull { it.memberId == ownMemberId }
+            .let { it ?: positions.firstOrNull() }
+            ?.let { GeoPoint(it.latitude, it.longitude) },
         groups = groups,
         onCloseMyPhones = { panels.myPhones = false },
         onCloseAccuracy = { panels.accuracy = false },

@@ -56,12 +56,11 @@ data class ActivityLogEntry(
 fun filterActivityEntries(
     entries: List<ActivityLogEntry>,
     category: ActivityCategory,
-): List<ActivityLogEntry> =
-    if (category == ActivityCategory.ALL) {
-        entries
-    } else {
-        entries.filter { it.eventType.category == category }
-    }
+): List<ActivityLogEntry> = if (category == ActivityCategory.ALL) {
+    entries
+} else {
+    entries.filter { it.eventType.category == category }
+}
 
 /** Clips an activity summary to the exact `firestore.rules` limit. */
 fun clipActivitySummary(text: String): String = text.trim().take(ACTIVITY_SUMMARY_MAX_LENGTH)

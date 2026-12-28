@@ -114,11 +114,7 @@ fun ActivityLogScreen(
 }
 
 @Composable
-private fun ActivityLogHeader(
-    refreshing: Boolean,
-    onRefresh: () -> Unit,
-    onClose: () -> Unit,
-) {
+private fun ActivityLogHeader(refreshing: Boolean, onRefresh: () -> Unit, onClose: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -138,10 +134,7 @@ private fun ActivityLogHeader(
 }
 
 @Composable
-private fun CategoryChips(
-    selected: ActivityCategory,
-    onSelect: (ActivityCategory) -> Unit,
-) {
+private fun CategoryChips(selected: ActivityCategory, onSelect: (ActivityCategory) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

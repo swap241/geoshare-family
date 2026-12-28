@@ -248,10 +248,11 @@ private fun alertTitleAndBody(
     alert: IncomingAlert,
     actorName: String,
 ): Pair<String, String> = when (alert.type) {
-    AlertType.SOS_TRIGGERED ->
-        words.getString(R.string.alert_sos_title, actorName) to
-            (alert.message?.takeIf { it.isNotBlank() }
-                ?: words.getString(R.string.alert_sos_text_default))
+    AlertType.SOS_TRIGGERED -> {
+        val text = alert.message?.takeIf { it.isNotBlank() }
+            ?: words.getString(R.string.alert_sos_text_default)
+        words.getString(R.string.alert_sos_title, actorName) to text
+    }
 
     AlertType.SOS_RESOLVED ->
         words.getString(R.string.alert_sos_resolved_title, actorName) to
