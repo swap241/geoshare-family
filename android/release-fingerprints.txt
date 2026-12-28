@@ -1,10 +1,6 @@
 # The SHA-1 and SHA-256 of the permanent release keystore used for this fork.
 # Never commit the .jks file or keystore passwords to git.
-# Generate the keystore offline (see SETUP_FIREBASE_SPARK.md), then replace the
-# two placeholder lines below with the exact colon-separated SHA-1 and SHA-256
-# printed by:
-#   keytool -list -v -keystore <path>/kincircle-release.jks -alias kincircle
 # Keep zero blank lines in this file: tools/sign-release.sh compares all
 # non-comment lines verbatim against keytool output.
-REPLACE_WITH_RELEASE_KEYSTORE_SHA1
-REPLACE_WITH_RELEASE_KEYSTORE_SHA256
+A9:21:6F:20:0E:8C:5E:E7:26:1B:3E:3B:95:90:48:48:38:DD:4A:EF
+17:E0:DD:BD:6D:66:C6:BE:7D:AE:B5:3A:E6:7A:C1:69:70:04:E9:D2:AC:B3:7C:99:C2:FC:BB:30:7C:1E:A1:EE
