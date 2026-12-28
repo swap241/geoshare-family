@@ -18,6 +18,7 @@
 ## Содержание
 
 - [Unreleased](#unreleased)
+- [0.3.1](#031---2026-12-28)
 - [0.3.0](#030---2026-10-18)
 - [0.2.0](#020---2026-10-17)
 - [0.1.1](#011---2026-10-16)
@@ -91,6 +92,25 @@
 - При заведении группы в тёмной теме галочка выполненного шага и знак
   упавшего рисуются тёмными на своих светлых кружках, а не белыми, которые
   почти не было видно.
+
+## [0.3.1] - 2026-12-28
+
+### Изменено
+
+- Подложка карты на Android и на веб-странице переведена с инвертированных
+  растровых тайлов OpenStreetMap на векторные стили OpenFreeMap (`liberty`
+  для светлой темы, `dark` для тёмной); наложения MapLibre (круг точности,
+  геозоны и метки участников) переподключаются при смене темы.
+- С веб-страницы убран CSS-фильтр инверсии холста карты, а политика
+  Content Security Policy хостинга (`img-src`, `connect-src`) обновлена для
+  `https://tiles.openfreemap.org`.
+
+### Владельцам проектов
+
+- `tools/project.sh update` обновляет страницу группы и политику Content
+  Security Policy хостинга для загрузки векторных стилей OpenFreeMap с
+  `https://tiles.openfreemap.org`. Правила Firestore не меняются, поэтому
+  обновлять можно до или после того, как устройства получат новое приложение.
 
 ## [0.3.0] - 2026-10-18
 
@@ -238,7 +258,8 @@
 - Обновлять нечего: проект, настроенный страницей настройки или
   `tools/project.sh`, уже содержит правила и страницу этой версии.
 
-[Unreleased]: https://github.com/VitalyOstanin/geoshare/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/swap241/geoshare-family/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/swap241/geoshare-family/releases/tag/v0.3.1
 [0.3.0]: https://github.com/VitalyOstanin/geoshare/releases/tag/v0.3.0
 [0.2.0]: https://github.com/VitalyOstanin/geoshare/releases/tag/v0.2.0
 [0.1.1]: https://github.com/VitalyOstanin/geoshare/releases/tag/v0.1.1

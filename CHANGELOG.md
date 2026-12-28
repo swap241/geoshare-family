@@ -19,6 +19,7 @@ and the versions follow [Semantic Versioning](https://semver.org/).
 ## Contents
 
 - [Unreleased](#unreleased)
+- [0.3.1](#031---2026-12-28)
 - [0.3.0](#030---2026-10-18)
 - [0.2.0](#020---2026-10-17)
 - [0.1.1](#011---2026-10-16)
@@ -90,6 +91,25 @@ and the versions follow [Semantic Versioning](https://semver.org/).
 - In setting up a group in the dark theme, the tick of a finished step and
   the mark of a failed one are drawn dark on their pale circles instead of
   white, which could hardly be seen.
+
+## [0.3.1] - 2026-12-28
+
+### Changed
+
+- Switched the basemap on Android and the web page from inverted
+  OpenStreetMap raster tiles to OpenFreeMap vector styles (`liberty` for light
+  mode, `dark` for dark mode), keeping MapLibre overlays (accuracy ring,
+  geofences, and member markers) attached across theme switches.
+- Removed the CSS color-invert filter on the web map canvas and updated the
+  hosting Content Security Policy (`img-src`, `connect-src`) to allow
+  `https://tiles.openfreemap.org`.
+
+### Project owners
+
+- `tools/project.sh update` updates the group's page and hosting Content
+  Security Policy to load OpenFreeMap vector styles from
+  `https://tiles.openfreemap.org`. The Firestore rules do not change, so it
+  may come before or after devices take the new application.
 
 ## [0.3.0] - 2026-10-18
 
@@ -239,7 +259,8 @@ The first release.
 - Nothing to update: a project set up by the setup page or by
   `tools/project.sh` already has the rules and the page of this version.
 
-[Unreleased]: https://github.com/VitalyOstanin/geoshare/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/swap241/geoshare-family/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/swap241/geoshare-family/releases/tag/v0.3.1
 [0.3.0]: https://github.com/VitalyOstanin/geoshare/releases/tag/v0.3.0
 [0.2.0]: https://github.com/VitalyOstanin/geoshare/releases/tag/v0.2.0
 [0.1.1]: https://github.com/VitalyOstanin/geoshare/releases/tag/v0.1.1
