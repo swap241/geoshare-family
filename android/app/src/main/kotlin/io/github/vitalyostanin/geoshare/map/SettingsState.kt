@@ -189,8 +189,8 @@ data class SettingsActions(
     val invitationLive: (code: String) -> Flow<Boolean?>,
     /** Saves a named family geofence (`zone_1`..`zone_5`) and writes an activity log entry. */
     val geofenceActions: GeofenceActions = GeofenceActions(
-        onSave = { _, _, _, _, _, _, _ -> WriteOutcome.Refused },
-        onDelete = { _, _ -> WriteOutcome.Refused },
+        onSave = { _, _, _, _, _, _, _ -> WriteOutcome.REFUSED },
+        onDelete = { _, _ -> WriteOutcome.REFUSED },
     ),
     /** Loads the newest 100 entries from `groups/{groupId}/activityLog`. */
     val onLoadActivityLog: suspend () -> Result<List<ActivityLogEntry>> =

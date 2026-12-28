@@ -410,58 +410,40 @@ private fun GeofenceEditorDialog(
     var radius by remember(draft.zoneId, draft.isNew) {
         mutableFloatStateOf(clampRadius(draft.radiusMetres).toFloat())
     }
-    var mapCenter by remember(draft.zoneId, draft.isNew) {
+    var center by remember(draft.zoneId, draft.isNew) {
         mutableStateOf(GeoPoint(draft.latitude, draft.longitude))
     }
     val validName = sanitizeZoneName(name)
     val dark = MaterialTheme.colorScheme.surface.luminance() < HALF_LIT
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                GeofenceNameAndRadiusFields(
-                    isNew = draft.isNew,
-                    name = name,
-                    radius = radius,
-                    onNameChange = { name = it },
-                    onRadiusChange = { radius = it },
-                )
+                GeofenceNameAndRadiusFields(draft.isNew, name, radius, { name = it }) {
+                    radius = it
+                }
                 GeofenceMapSection(
                     pin = GeoPoint(lat, lng),
                     radiusMetres = radius.toDouble(),
                     dark = dark,
-                    onPickPoint = { picked ->
-                        lat = picked.latitude
-                        lng = picked.longitude
+                    onPickPoint = { p ->
+                        lat = p.latitude
+                        lng = p.longitude
                     },
-                    onCenterChanged = { center -> mapCenter = center },
+                    onCenterChanged = { center = it },
                     onUseCenter = {
-                        lat = mapCenter.latitude
-                        lng = mapCenter.longitude
+                        lat = center.latitude
+                        lng = center.longitude
                     },
                 )
-                GeofenceEditorActions(
-                    saving = saving,
-                    canSave = validName != null,
-                    errorMessage = errorMessage,
-                    onDismiss = onDismiss,
-                    onSave = {
-                        onConfirm(
-                            draft.copy(
-                                name = validName ?: return@GeofenceEditorActions,
-                                latitude = lat,
-                                longitude = lng,
-                                radiusMetres = radius.toDouble(),
-                            ),
-                        )
-                    },
-                )
+                GeofenceEditorActions(saving, validName != null, errorMessage, onDismiss) {
+                    val savedName = validName ?: return@GeofenceEditorActions
+                    val next = draft.copy(name = savedName, latitude = lat, longitude = lng)
+                    onConfirm(next.copy(radiusMetres = radius.toDouble()))
+                }
             }
         }
     }
@@ -724,7 +706,7 @@ private fun outcomeErrorText(
     writeFailedText: String,
     linkLostText: String,
 ): String? = when (outcome) {
-    WriteOutcome.Done -> null
-    WriteOutcome.Unanswered -> linkLostText
-    WriteOutcome.Refused -> writeFailedText
+    WriteOutcome.DONE -> null
+    WriteOutcome.UNANSWERED -> linkLostText
+    WriteOutcome.REFUSED -> writeFailedText
 }

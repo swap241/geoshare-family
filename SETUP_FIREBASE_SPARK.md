@@ -26,7 +26,7 @@ keytool -genkeypair -v `
 keytool -list -v -keystore "$HOME\.kincircle-signing\kincircle-release.jks" -alias kincircle
 ```
 
-3. Replace the two `REPLACE_WITH_RELEASE_KEYSTORE_*` lines in [android/release-fingerprints.txt](android/release-fingerprints.txt) with the exact colon-separated `SHA1` and `SHA256` lines. Keep **zero blank lines** — `tools/sign-release.sh` compares all non-comment lines verbatim against `keytool`.
+1. Replace the two `REPLACE_WITH_RELEASE_KEYSTORE_*` lines in [android/release-fingerprints.txt](android/release-fingerprints.txt) with the exact colon-separated `SHA1` and `SHA256` lines. Keep **zero blank lines** — `tools/sign-release.sh` compares all non-comment lines verbatim against `keytool`.
 
 ## 2. Create & Configure Firebase Spark Project
 
@@ -62,10 +62,10 @@ Repository: `https://github.com/swap241/geoshare-family` (**Public** — require
 1. **Settings -> Environments -> New environment:** name it exactly `release`. Add yourself as a **Required reviewer** (matches `.github/workflows/release.yml`).
 2. Inside the `release` environment, add these 3 secrets:
 
-| Secret Name                        | Value                                                                      |
-| ---------------------------------- | -------------------------------------------------------------------------- |
-| `GEOSHARE_RELEASE_KEYSTORE_BASE64` | Single-line Base64 of `kincircle-release.jks`                              |
-| `GEOSHARE_RELEASE_ALIAS`           | Key alias (e.g., `kincircle`)                                              |
+| Secret Name                        | Value                                                                              |
+| ---------------------------------- | ---------------------------------------------------------------------------------- |
+| `GEOSHARE_RELEASE_KEYSTORE_BASE64` | Single-line Base64 of `kincircle-release.jks`                                      |
+| `GEOSHARE_RELEASE_ALIAS`           | Key alias (e.g., `kincircle`)                                                      |
 | `GEOSHARE_RELEASE_PASSWORD`        | Keystore/key password (keep storepass and keypass identical for `sign-release.sh`) |
 
 PowerShell command to copy the Base64 value without line breaks:
