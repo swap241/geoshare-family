@@ -84,10 +84,23 @@ class SharingService : LifecycleService() {
 
     /** The groups the device is signed in to, each with what writes into it and listens to it. */
     private val groups by lazy {
-        GroupLinks(this, lifecycleScope, sirens, jumps) { before, after ->
+        GroupLinks(
+            this,
+            lifecycleScope,
+            sirens,
+            jumps,
+            alertDispatcher,
+            familyGeofences,
+        ) { before, after ->
             linksChanged(before, after)
         }
     }
+
+    /** Bounded foreground listener dispatching family safety notifications from Firestore. */
+    private val alertDispatcher by lazy { AlertNotificationDispatcher(this) }
+
+    /** Monitors the 5 named family alert zones (`zone_1`..`zone_5`), decoupled from idle fence. */
+    private val familyGeofences by lazy { FamilyGeofenceMonitor(this, lifecycleScope) }
 
     private val links: StateFlow<List<GroupLink>> get() = groups.links
 
@@ -144,6 +157,7 @@ class SharingService : LifecycleService() {
             batteryPercent = { status.batteryPercent() },
             keepTrail = { trailStore.write(it) },
             awake = ::awakeFor,
+            onFixWritten = { fix -> lifecycleScope.launch { familyGeofences.onFix(fix) } },
         )
     }
 
@@ -377,6 +391,7 @@ class SharingService : LifecycleService() {
         running = false
         if (usable) {
             radio.stop()
+            familyGeofences.stop()
             groups.unlinkAll()
             stopCollecting()
         }

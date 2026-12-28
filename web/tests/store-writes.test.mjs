@@ -415,14 +415,75 @@ test('a siren is read with its server times as milliseconds', () => {
     assert.equal(siren.stoppedAt, null);
 });
 
-test('a siren is called with two fields, written whole, and stopped by updating two', async () => {
-    await search.callSiren('a.p1', 'b');
+test('a siren call writes siren, cooldown, alert, and activityLog in one batch', async () => {
+    await search.callSiren('a.p1', 'b', 'Alex · Phone');
     await search.stopSiren('a.p1', 'b');
 
-    assert.deepEqual(writes(), [
-        { set: 'groups/group/sirens/a.p1', data: { calledBy: 'b', calledAt: 'NOW' }, options: undefined },
-        { update: 'groups/group/sirens/a.p1', data: { stoppedBy: 'b', stoppedAt: 'NOW' } },
-    ]);
+    const sent = writes();
+    const [sirenWrite, cooldownWrite, alertWrite, logWrite, commitWrite, stopWrite] = sent;
+
+    assert.deepEqual(sirenWrite, {
+        set: 'groups/group/sirens/a.p1',
+        data: { calledBy: 'b', calledAt: 'NOW' },
+        options: undefined,
+    });
+    assert.equal(cooldownWrite.set, 'groups/group/sirenCooldowns/b');
+    assert.equal(cooldownWrite.data.lastSirenAt, 'NOW');
+    assert.equal(alertWrite.set, `groups/group/alerts/${cooldownWrite.data.lastAlertId}`);
+    assert.deepEqual(alertWrite.data, {
+        type: 'siren',
+        actorUid: 'b',
+        createdAt: 'NOW',
+        targetUid: 'a',
+        targetDeviceId: 'p1',
+    });
+    assert.match(logWrite.set, /^groups\/group\/activityLog\/.+$/u);
+    assert.equal(logWrite.data.eventType, 'siren_called');
+    assert.equal(logWrite.data.actorUid, 'b');
+    assert.equal(logWrite.data.summary, 'Rang Alex · Phone');
+    assert.equal(logWrite.data.metadata.alertId, cooldownWrite.data.lastAlertId);
+    assert.deepEqual(commitWrite, { commit: true });
+    assert.deepEqual(stopWrite, {
+        update: 'groups/group/sirens/a.p1',
+        data: { stoppedBy: 'b', stoppedAt: 'NOW' },
+    });
+});
+
+test('geofences are read through geofencesOf and default to empty on refusal', () => {
+    answering({
+        'groups/group/geofences': {
+            docs: [
+                withData(
+                    {
+                        name: 'Home',
+                        latitude: 37.7,
+                        longitude: -122.4,
+                        radiusMetres: 150,
+                        enabled: true,
+                    },
+                    'zone_1',
+                ),
+                withData({ name: 'Bad', latitude: 1, longitude: 1, radiusMetres: 150 }, 'zone_6'),
+            ],
+        },
+    });
+
+    let zones;
+
+    search.watchGeofences((one) => { zones = one; });
+    assert.equal(zones.length, 1);
+    assert.equal(zones[0].id, 'zone_1');
+
+    answering({ 'groups/group/geofences': 'refused' });
+    const warn = console.warn;
+
+    console.warn = () => {};
+    try {
+        search.watchGeofences((one) => { zones = one; });
+    } finally {
+        console.warn = warn;
+    }
+    assert.deepEqual(zones, []);
 });
 
 test('a reset request is read with its times, and as none where missing or refused', () => {

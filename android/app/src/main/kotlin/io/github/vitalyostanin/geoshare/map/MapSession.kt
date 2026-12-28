@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.vitalyostanin.geoshare.collection.IDLE_AFTER
+import io.github.vitalyostanin.geoshare.collection.NamedGeofence
 import io.github.vitalyostanin.geoshare.collection.Watcher
 import io.github.vitalyostanin.geoshare.membership.RosterSeen
 import io.github.vitalyostanin.geoshare.membership.rosterSeen
@@ -22,6 +23,7 @@ import io.github.vitalyostanin.geoshare.project.Connections
 import io.github.vitalyostanin.geoshare.project.GroupConnection
 import io.github.vitalyostanin.geoshare.service.MapOnScreen
 import io.github.vitalyostanin.geoshare.service.databaseLink
+import io.github.vitalyostanin.geoshare.service.familyGeofences
 import io.github.vitalyostanin.geoshare.service.groupSearches
 import io.github.vitalyostanin.geoshare.service.namedFalsePlaces
 import io.github.vitalyostanin.geoshare.service.ownSharedWith
@@ -110,6 +112,15 @@ fun rememberSearches(): State<Map<String, Search>> {
     val searches = remember(connection) { groupSearches(connection) }
 
     return searches.collectAsStateWithLifecycle(initialValue = emptyMap())
+}
+
+/** Named family geofences (`zone_1`..`zone_5`), collected while the screen is up. */
+@Composable
+fun rememberGeofences(): State<List<NamedGeofence>> {
+    val connection = groupNow()
+    val zones = remember(connection) { familyGeofences(connection) }
+
+    return zones.collectAsStateWithLifecycle(initialValue = emptyList())
 }
 
 /**

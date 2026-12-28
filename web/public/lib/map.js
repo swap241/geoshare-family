@@ -41,6 +41,13 @@ const WIDTH_SOURCE = 'width';
 const WIDTH_FILL_LAYER = 'width-fill';
 const WIDTH_LINE_LAYER = 'width-line';
 
+/** Saved family geofences rendered underneath member pins. */
+const GEOFENCE_SOURCE = 'geofences';
+const GEOFENCE_FILL_LAYER = 'geofences-fill';
+const GEOFENCE_LINE_LAYER = 'geofences-line';
+const GEOFENCE_COLOUR = '#1e88e5';
+const GEOFENCE_FILL_OPACITY = 0.08;
+
 /**
  * How much of the marker's colour the fill keeps.
  *
@@ -136,9 +143,29 @@ const STYLE = {
         // false, nothing was ever rendered from it, and no error was raised
         // anywhere to say so. Part of the style from the start, it behaves.
         [WIDTH_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        [GEOFENCE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [
         { id: 'osm', type: 'raster', source: 'osm' },
+        {
+            id: GEOFENCE_FILL_LAYER,
+            type: 'fill',
+            source: GEOFENCE_SOURCE,
+            paint: {
+                'fill-color': GEOFENCE_COLOUR,
+                'fill-opacity': GEOFENCE_FILL_OPACITY,
+            },
+        },
+        {
+            id: GEOFENCE_LINE_LAYER,
+            type: 'line',
+            source: GEOFENCE_SOURCE,
+            paint: {
+                'line-color': GEOFENCE_COLOUR,
+                'line-width': WIDTH_LINE_WIDTH,
+                'line-dasharray': [2, 2],
+            },
+        },
         {
             id: WIDTH_FILL_LAYER,
             type: 'fill',
@@ -256,6 +283,8 @@ function newView(map, onCardChange, cardElement) {
         // The round buttons for a device's card and the line they leave:
         // `(position) => { buttons, status } | null`. Set by the page.
         deviceActions: null,
+        // Enabled/disabled saved family geofences (`zone_1`..`zone_5`).
+        geofences: [],
     };
 }
 
@@ -271,6 +300,7 @@ function listenToTheMap(view) {
         }
 
         view.ringReady = true;
+        drawGeofences(view);
         drawWidth(view);
     };
 
@@ -1037,6 +1067,32 @@ export function closeEnoughForTheRing(view, position) {
     const across = EQUATOR_METRES_PER_PIXEL * Math.cos(position.latitude * RADIANS_IN_A_DEGREE);
 
     return Math.min(Math.log2(across / wanted), CLOSEST_ZOOM);
+}
+
+/** Draws enabled saved family geofence circles on the map. */
+export function showGeofences(view, geofences) {
+    view.geofences = geofences;
+    drawGeofences(view);
+}
+
+function drawGeofences(view) {
+    if (!view.ringReady) {
+        return;
+    }
+
+    const source = view.map.getSource(GEOFENCE_SOURCE);
+    const features = view.geofences
+        .filter((zone) => zone.enabled)
+        .map((zone) => ({
+            type: 'Feature',
+            geometry: {
+                type: 'Polygon',
+                coordinates: [accuracyRing(zone.latitude, zone.longitude, zone.radiusMetres)],
+            },
+            properties: { id: zone.id, name: zone.name },
+        }));
+
+    source?.setData({ type: 'FeatureCollection', features });
 }
 
 /** The map measures its element when it is created, and the sign-in screen hides it. */

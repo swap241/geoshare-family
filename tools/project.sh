@@ -106,7 +106,7 @@ export npm_config_loglevel=error
 
 # The package the application is built under; the Android app registered here
 # has to match it, or sign-in refuses the application.
-readonly PACKAGE_NAME="io.github.vitalyostanin.geoshare"
+readonly PACKAGE_NAME="app.kincircle.geoshare"
 
 # Where the firebase command line keeps the accounts it is signed into and
 # their tokens; read here for the default account and the access token.

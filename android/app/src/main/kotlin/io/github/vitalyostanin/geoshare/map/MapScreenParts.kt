@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.vitalyostanin.geoshare.R
+import io.github.vitalyostanin.geoshare.collection.GeoPoint
 import io.github.vitalyostanin.geoshare.collection.Watcher
 import io.github.vitalyostanin.geoshare.collection.watchingMembers
 import io.github.vitalyostanin.geoshare.membership.Leave
@@ -53,6 +54,8 @@ internal class OpenPanels(
     licencesState: MutableState<Boolean>,
     reportState: MutableState<Boolean>,
     membersState: MutableState<Boolean>,
+    geofencesState: MutableState<Boolean>,
+    activityLogState: MutableState<Boolean>,
 ) {
     var settings by settingsState
 
@@ -63,12 +66,15 @@ internal class OpenPanels(
     var accuracy by accuracyState
     var licences by licencesState
     var report by reportState
+    var geofences by geofencesState
+    var activityLog by activityLogState
 
     /** The list of every member, over the map and the strip. */
     var members by membersState
 
     /** Whether one of the screens drawn over the settings is open. */
-    val overSettings: Boolean get() = admin || myPhones || accuracy || licences || report
+    val overSettings: Boolean
+        get() = admin || myPhones || accuracy || licences || report || geofences || activityLog
 }
 
 @Composable
@@ -80,6 +86,8 @@ internal fun rememberOpenPanels(): OpenPanels = OpenPanels(
     licencesState = rememberSaveable { mutableStateOf(false) },
     reportState = rememberSaveable { mutableStateOf(false) },
     membersState = rememberSaveable { mutableStateOf(false) },
+    geofencesState = rememberSaveable { mutableStateOf(false) },
+    activityLogState = rememberSaveable { mutableStateOf(false) },
 )
 
 /**
@@ -108,6 +116,8 @@ internal fun SettingsBackHandlers(panels: OpenPanels) {
     BackHandler(enabled = panels.accuracy) { panels.accuracy = false }
     BackHandler(enabled = panels.licences) { panels.licences = false }
     BackHandler(enabled = panels.report) { panels.report = false }
+    BackHandler(enabled = panels.geofences) { panels.geofences = false }
+    BackHandler(enabled = panels.activityLog) { panels.activityLog = false }
     BackHandler(enabled = panels.settings && !panels.overSettings) { panels.settings = false }
 }
 
@@ -341,6 +351,8 @@ internal fun SettingsLayers(
         onOpenAccuracy = { panels.accuracy = true },
         onOpenLicences = { panels.licences = true },
         onOpenReport = { panels.report = true },
+        onOpenGeofences = { panels.geofences = true },
+        onOpenActivityLog = { panels.activityLog = true },
         onLeaveGroup =
         {
             onLeaveAsk(
@@ -362,6 +374,8 @@ internal fun SettingsLayers(
         licencesOpen = panels.licences,
         reportOpen = panels.report,
         adminOpen = panels.admin,
+        geofencesOpen = panels.geofences,
+        activityLogOpen = panels.activityLog,
         runsTheGroup = runsTheGroup,
         settings = settings,
         actions = actions,
@@ -372,12 +386,16 @@ internal fun SettingsLayers(
         now = now,
         searches = searches,
         seenAt = positions.associate { it.positionId to it.knownAt },
+        defaultZoneCenter = (positions.firstOrNull { it.memberId == ownMemberId }
+            ?: positions.firstOrNull())?.let { GeoPoint(it.latitude, it.longitude) },
         groups = groups,
         onCloseMyPhones = { panels.myPhones = false },
         onCloseAccuracy = { panels.accuracy = false },
         onCloseLicences = { panels.licences = false },
         onCloseReport = { panels.report = false },
         onCloseAdmin = { panels.admin = false },
+        onCloseGeofences = { panels.geofences = false },
+        onCloseActivityLog = { panels.activityLog = false },
     )
 }
 

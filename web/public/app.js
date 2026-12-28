@@ -1,7 +1,7 @@
 // The page: sign in, then everyone on a map with a panel to jump between them.
 
 import { positionDocuments } from './lib/members.js';
-import { createMap, remeasure } from './lib/map.js';
+import { createMap, remeasure, showGeofences } from './lib/map.js';
 import { compareIds } from './lib/order.js';
 import {
     NO_LABELS,
@@ -31,7 +31,12 @@ import {
     watchProfiles,
     watchRoster,
 } from './lib/store-group.js';
-import { watchFalsePlaces, watchLabels, watchSearches } from './lib/store-search.js';
+import {
+    watchFalsePlaces,
+    watchGeofences,
+    watchLabels,
+    watchSearches,
+} from './lib/store-search.js';
 import { AGE_TICK_MS, SIGNED_IN_KEY, elements, state } from './page/state.js';
 import {
     FULL_SCREEN,
@@ -211,6 +216,13 @@ function followTheGroup() {
         state.falsePlaces = places;
         showPositions();
         render();
+    });
+
+    state.stopGeofences ??= watchGeofences((zones) => {
+        state.geofences = zones;
+        if (state.view) {
+            showGeofences(state.view, zones);
+        }
     });
 }
 
@@ -411,6 +423,10 @@ export function stop() {
     state.stopFalsePlaces?.();
     state.stopFalsePlaces = null;
     state.falsePlaces = [];
+
+    state.stopGeofences?.();
+    state.stopGeofences = null;
+    state.geofences = [];
 
     state.stopSearches?.();
     state.stopSearches = null;

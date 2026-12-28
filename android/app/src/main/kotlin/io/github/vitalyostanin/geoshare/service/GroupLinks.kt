@@ -39,6 +39,8 @@ internal class GroupLinks(
     private val scope: CoroutineScope,
     private val sirens: SirenAnswer,
     private val jumps: JumpFilterSetting,
+    private val alerts: AlertNotificationDispatcher,
+    private val geofences: FamilyGeofenceMonitor,
     /** Told the links before and after every change, to start or stop the collection. */
     private val changed: (before: List<GroupLink>, after: List<GroupLink>) -> Unit,
 ) {
@@ -138,6 +140,8 @@ internal class GroupLinks(
                 launch { leavePreviousId(link.memberId, device, link.connection) }
                 launch { keepSearchNotification(context, link.phoneId, link.connection) }
                 launch { sirens.answer(link.memberId, link.phoneId, link.connection) }
+                launch { alerts.listen(link.memberId, device.id, link.connection) }
+                launch { geofences.watch(link) }
                 launch {
                     answerResets(context, link.memberId, link.phoneId, jumps, link.connection)
                 }

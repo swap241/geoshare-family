@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vitalyostanin.geoshare.R
+import io.github.vitalyostanin.geoshare.collection.GeoPoint
 import io.github.vitalyostanin.geoshare.membership.Leave
 import io.github.vitalyostanin.geoshare.membership.Roster
 import kotlinx.coroutines.flow.flowOf
@@ -253,6 +254,8 @@ internal fun OverTheSettings(
     licencesOpen: Boolean,
     reportOpen: Boolean,
     adminOpen: Boolean,
+    geofencesOpen: Boolean = false,
+    activityLogOpen: Boolean = false,
     runsTheGroup: Boolean,
     settings: SettingsState,
     actions: SettingsActions,
@@ -263,12 +266,15 @@ internal fun OverTheSettings(
     now: Instant,
     searches: Map<String, Search>,
     seenAt: Map<String, Instant>,
+    defaultZoneCenter: GeoPoint? = null,
     groups: GroupSwitch,
     onCloseMyPhones: () -> Unit,
     onCloseAccuracy: () -> Unit,
     onCloseLicences: () -> Unit,
     onCloseReport: () -> Unit,
     onCloseAdmin: () -> Unit,
+    onCloseGeofences: () -> Unit = {},
+    onCloseActivityLog: () -> Unit = {},
 ) {
     if (reportOpen) {
         val context = LocalContext.current
@@ -315,6 +321,24 @@ internal fun OverTheSettings(
             searches = searches,
             seenAt = seenAt,
             onClose = onCloseAdmin,
+        )
+    }
+
+    if (geofencesOpen) {
+        GeofencesScreen(
+            zones = settings.geofences,
+            defaultCenter = defaultZoneCenter,
+            actions = actions.geofenceActions,
+            onClose = onCloseGeofences,
+        )
+    }
+
+    if (activityLogOpen) {
+        ActivityLogScreen(
+            profiles = profiles,
+            ownMemberId = ownMemberId,
+            loadEntries = actions.onLoadActivityLog,
+            onClose = onCloseActivityLog,
         )
     }
 }

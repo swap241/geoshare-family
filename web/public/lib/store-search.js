@@ -15,6 +15,7 @@ import {
     writeBatch,
 } from './vendor/firebase-13.1.0/firebase-firestore.js';
 import { labelsFrom } from './labels.js';
+import { geofencesOf } from './geofences.js';
 import { withinAnswerWait } from './link.js';
 import { placesOf } from './false-places.js';
 import { resetOf } from './resets.js';
@@ -156,17 +157,68 @@ export function watchSiren(phoneId, onSiren) {
 }
 
 /**
- * Calls a device's siren. Written whole rather than merged, since the rule
- * allows only these two fields on a call: a document left over from an
- * earlier one wipes its `heardAt` and `stopped*` along with it, so this call
- * starts from a clean one, as ringing again should.
+ * Calls a device's siren and atomically writes the per-actor 30s cooldown,
+ * alert event, and append-only `activityLog` entry.
  */
-export function callSiren(phoneId, callerId) {
-    return withinAnswerWait(
-        setDoc(doc(store, 'groups', currentGroup(), 'sirens', phoneId), {
-            calledBy: callerId,
-            calledAt: serverTimestamp(),
-        }),
+export function callSiren(phoneId, callerId, targetLabel = '') {
+    const targetUid = memberIdOf(phoneId);
+    const targetDeviceId = deviceIdOf(phoneId);
+    const alertId = crypto.randomUUID();
+    const activityId = crypto.randomUUID();
+    const label = targetLabel.trim() === '' ? 'a family device' : targetLabel.trim();
+    const summary = `Rang ${label}`.slice(0, 160);
+    const group = ['groups', currentGroup()];
+    const batch = writeBatch(store);
+
+    batch.set(doc(store, ...group, 'sirens', phoneId), {
+        calledBy: callerId,
+        calledAt: serverTimestamp(),
+    });
+    batch.set(doc(store, ...group, 'sirenCooldowns', callerId), {
+        lastSirenAt: serverTimestamp(),
+        lastAlertId: alertId,
+    });
+    batch.set(doc(store, ...group, 'alerts', alertId), {
+        type: 'siren',
+        actorUid: callerId,
+        createdAt: serverTimestamp(),
+        targetUid,
+        targetDeviceId,
+    });
+    batch.set(doc(store, ...group, 'activityLog', activityId), {
+        eventType: 'siren_called',
+        actorUid: callerId,
+        createdAt: serverTimestamp(),
+        summary,
+        metadata: {
+            targetUid,
+            targetDeviceId,
+            alertId,
+        },
+    });
+
+    return withinAnswerWait(batch.commit());
+}
+
+/**
+ * Named family geofences (`zone_1`..`zone_5`) rendered on the map.
+ * A refusal falls back to an empty list, matching `watchFalsePlaces`.
+ */
+export function watchGeofences(onGeofences) {
+    return onSnapshot(
+        collection(store, 'groups', currentGroup(), 'geofences'),
+        (snapshot) => {
+            const entries = snapshot.docs.map((document) => ({
+                id: document.id,
+                data: document.data(),
+            }));
+
+            onGeofences(geofencesOf(entries));
+        },
+        (error) => {
+            console.warn('geofences:', error);
+            onGeofences([]);
+        },
     );
 }
 

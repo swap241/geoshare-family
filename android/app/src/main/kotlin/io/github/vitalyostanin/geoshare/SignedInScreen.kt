@@ -15,6 +15,7 @@ import io.github.vitalyostanin.geoshare.auth.AuthState
 import io.github.vitalyostanin.geoshare.auth.differsFromExpectedAccount
 import io.github.vitalyostanin.geoshare.canChangeAccount
 import io.github.vitalyostanin.geoshare.collection.Constellation
+import io.github.vitalyostanin.geoshare.collection.NamedGeofence
 import io.github.vitalyostanin.geoshare.collection.Watcher
 import io.github.vitalyostanin.geoshare.download.DownloadSetting
 import io.github.vitalyostanin.geoshare.download.DownloadState
@@ -40,6 +41,7 @@ import io.github.vitalyostanin.geoshare.map.labelledPositions
 import io.github.vitalyostanin.geoshare.map.labelledProfiles
 import io.github.vitalyostanin.geoshare.map.publishSharing
 import io.github.vitalyostanin.geoshare.map.rememberDatabaseLink
+import io.github.vitalyostanin.geoshare.map.rememberGeofences
 import io.github.vitalyostanin.geoshare.map.rememberGroupChoices
 import io.github.vitalyostanin.geoshare.map.rememberMemberGrants
 import io.github.vitalyostanin.geoshare.map.rememberMemberPositions
@@ -126,6 +128,7 @@ internal fun SignedInScreen(
 private class GroupReads(
     val profiles: State<Map<String, MemberProfile>?>,
     val searches: State<Map<String, Search>>,
+    val geofences: State<List<NamedGeofence>>,
     val grants: State<Map<String, MemberGrant>>,
     val onTheMap: State<MembersInView>,
     val labels: State<Labels>,
@@ -143,6 +146,7 @@ private class GroupReads(
 private fun rememberGroupReads(activity: MainActivity, memberId: String): GroupReads {
     val profiles = rememberMemberProfiles()
     val searches = rememberSearches()
+    val geofences = rememberGeofences()
     val grants = rememberMemberGrants(profiles.value, memberId)
     val ownDocument = remember(memberId) { positionId(memberId, activity.device.id) }
     // Watched rather than read once: the answer to the roaming question is
@@ -153,6 +157,7 @@ private fun rememberGroupReads(activity: MainActivity, memberId: String): GroupR
     return GroupReads(
         profiles = profiles,
         searches = searches,
+        geofences = geofences,
         grants = grants,
         onTheMap =
         rememberMemberPositions(grants.value, ownDocument, searches.value, profiles.value),
@@ -245,6 +250,7 @@ private fun settingsStateFrom(
     rosterSeen = reads.rosterSeen.value,
     grants = reads.grants.value,
     searches = reads.searches.value,
+    geofences = reads.geofences.value,
 )
 
 /**
@@ -300,6 +306,7 @@ private fun settingsStateOf(
     rosterSeen: RosterSeen,
     grants: Map<String, MemberGrant>,
     searches: Map<String, Search>,
+    geofences: List<NamedGeofence>,
 ): SettingsState = SettingsState(
     sharing = kept.sharingOn,
     permissionNotice = activity.permissionNotice,
@@ -325,6 +332,7 @@ private fun settingsStateOf(
     phoneName =
     grants[memberId]?.phones?.get(activity.device.id)?.name,
     searches = searches,
+    geofences = geofences,
 )
 
 /**

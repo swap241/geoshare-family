@@ -2,6 +2,7 @@ package io.github.vitalyostanin.geoshare.update
 
 import android.content.Context
 import io.github.vitalyostanin.geoshare.BuildConfig
+import io.github.vitalyostanin.geoshare.log.AppLog
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -14,6 +15,15 @@ import java.time.Instant
  * the second one sees the time the first one wrote and asks nothing.
  */
 private val checkLock = Mutex()
+private const val TAG = "geoshare.update"
+private const val UPSTREAM_REPO_SLUG = "VitalyOstanin/geoshare"
+
+/**
+ * Blocks the updater while [url] still points at upstream, so forked devices
+ * never prompt to overwrite themselves with upstream releases.
+ */
+internal fun isUpstreamUpdater(url: String): Boolean =
+    url.contains(UPSTREAM_REPO_SLUG, ignoreCase = true)
 
 /**
  * Asks GitHub for a newer release if the last check is old enough, and tells
@@ -22,6 +32,11 @@ private val checkLock = Mutex()
  * more than one request a day.
  */
 suspend fun checkForUpdateIfDue(context: Context) {
+    if (isUpstreamUpdater(BuildConfig.LATEST_RELEASE_URL)) {
+        AppLog.w(TAG, "auto-update disabled: URL points at upstream $UPSTREAM_REPO_SLUG")
+        return
+    }
+
     val app = context.applicationContext
 
     checkForUpdate(
@@ -52,6 +67,11 @@ sealed interface ManualCheck {
  * No notification, since the member is looking at the answer.
  */
 suspend fun checkForUpdateNow(context: Context): ManualCheck {
+    if (isUpstreamUpdater(BuildConfig.LATEST_RELEASE_URL)) {
+        AppLog.w(TAG, "manual update blocked: URL points at upstream $UPSTREAM_REPO_SLUG")
+        return ManualCheck.Failed
+    }
+
     val store = UpdateStore(context.applicationContext)
     val result = checkNow(store, BuildConfig.VERSION_NAME, Instant.now()) { fetchLatestRelease() }
 

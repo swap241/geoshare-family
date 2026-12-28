@@ -10,9 +10,18 @@ build/
 # What the Kotlin compiler daemon leaves behind while a build is running
 .kotlin/
 local.properties
+android/local.properties
 *.apk
 *.aab
 *.keystore
+*.jks
+*.p12
+
+# Environment & local secrets
+.env
+.env.*
+*-firebase-adminsdk-*.json
+service-account*.json
 
 # Firebase
 .firebase/

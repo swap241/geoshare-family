@@ -263,6 +263,10 @@ const COLLECTIONS = {
     SearchField: 'searches',
     ResetField: 'resets',
     SirenField: 'sirens',
+    SirenCooldownField: 'sirenCooldowns',
+    AlertField: 'alerts',
+    ActivityLogField: 'activityLog',
+    GeofenceField: 'geofences',
 };
 
 test('the rules know every field the device writes, under the same name', () => {

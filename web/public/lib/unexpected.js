@@ -12,7 +12,7 @@ import { spokenLanguage } from './language.js';
 import { keepConsole, noteInLog } from './page-log.js';
 import { PAGE_VERSION } from './version.js';
 
-export const NEW_ISSUE = 'https://github.com/VitalyOstanin/geoshare/issues/new';
+export const NEW_ISSUE = 'https://github.com/swap241/geoshare-family/issues/new';
 
 const WORDS = {
     en: {

@@ -160,7 +160,10 @@ elements.sirenGo.addEventListener('click', async () => {
     drawSirenAsk();
 
     try {
-        await callSiren(ask.selected, state.member.memberId);
+        const phone = ask.phones.find((one) => one.phoneId === ask.selected);
+        const targetLabel = phone?.name ? `${ask.name} · ${phone.name}` : ask.name;
+
+        await callSiren(ask.selected, state.member.memberId, targetLabel);
 
         if (state.sirenAsk === ask) {
             elements.siren.close();

@@ -135,7 +135,7 @@
     <string name="website_page">ru/</string>
     <string name="licences_open">Лицензии открытого ПО</string>
     <string name="licences_title">Лицензии</string>
-    <string name="licences_intro">geoshare распространяется по лицензии MIT. В приложение входят библиотеки:</string>
+    <string name="licences_intro">KinCircle (форк geoshare) распространяется по лицензии MIT. В приложение входят библиотеки:</string>
     <string name="settings_close">Закрыть</string>
     <string name="settings_this_device">Это устройство</string>
     <string name="accuracy_open">Точность места</string>
@@ -630,4 +630,59 @@
     <string name="managed_lock_account_description">Участник не может выйти из учётной записи или сменить её</string>
     <string name="managed_position_interval_minutes_title">Интервал позиции, минуты</string>
     <string name="managed_position_interval_minutes_description">Если задано, устройство определяет и записывает позицию не реже этого, пока карту никто не открыл (от 1 до 20 минут); участник изменить это не может.</string>
+
+    <!-- Family safety alerts dispatched by AlertNotificationDispatcher. -->
+    <string name="alert_alarm_channel_name">Тревоги безопасности семьи</string>
+    <string name="alert_alarm_channel_description">Тревожные сигналы SOS от членов семьи (обходят режим «Не беспокоить», если разрешено)</string>
+    <string name="alert_general_channel_name">Уведомления семьи</string>
+    <string name="alert_general_channel_description">Низкий заряд, вход и выход из геозон, отмена SOS и сигналы поиска телефона</string>
+    <string name="alert_sos_title">SOS от %1$s</string>
+    <string name="alert_sos_text_default">Просит семью проверить, всё ли в порядке</string>
+    <string name="alert_sos_resolved_title">В безопасности: %1$s</string>
+    <string name="alert_sos_resolved_text">%1$s отметил сигнал SOS как завершённый</string>
+    <string name="alert_low_battery_title">Низкий заряд: %1$s</string>
+    <string name="alert_low_battery_text">Заряд %1$d%%, без зарядки</string>
+    <string name="alert_geofence_enter_title">Прибыл: %1$s</string>
+    <string name="alert_geofence_exit_title">Ушёл: %1$s</string>
+    <string name="alert_geofence_text">%1$s · определено в %2$s</string>
+    <string name="alert_geofence_fallback_zone">Сохранённая зона</string>
+    <string name="alert_siren_title">Вызов телефона от %1$s</string>
+    <string name="alert_siren_text">Запрошен звуковой сигнал на этом устройстве</string>
+    <string name="alert_in_group_suffix">%1$s · %2$s</string>
+
+    <!-- Named family geofences (zone_1..zone_5). -->
+    <string name="geofences_open">Сохранённые зоны</string>
+    <string name="geofences_open_note">Зон: %1$d / %2$d для уведомлений о входе и выходе</string>
+    <string name="geofences_title">Сохранённые зоны (%1$d / %2$d)</string>
+    <string name="geofences_hint">До 5 общих зон. Уведомления отключены, пока передача на паузе.</string>
+    <string name="geofences_empty">Сохранённых зон пока нет.</string>
+    <string name="geofences_row_subtitle">Радиус: %1$d м</string>
+    <string name="geofences_add">Добавить зону</string>
+    <string name="geofences_edit">Изменить</string>
+    <string name="geofences_delete">Удалить</string>
+    <string name="geofences_delete_title">Удалить «%1$s»?</string>
+    <string name="geofences_delete_body">Зона будет удалена для всех участников группы.</string>
+    <string name="geofences_cancel">Отмена</string>
+    <string name="geofences_save">Сохранить</string>
+    <string name="geofences_limit_reached">Достигнут лимит: %1$d зон. Удалите одну, чтобы добавить новую.</string>
+    <string name="geofences_editor_add_title">Новая зона</string>
+    <string name="geofences_editor_edit_title">Изменить зону</string>
+    <string name="geofences_name_label">Название зоны</string>
+    <string name="geofences_radius_label">Радиус: %1$d м</string>
+    <string name="geofences_map_hint">Нажмите на карту, чтобы поставить метку, или сдвиньте и выберите центр.</string>
+    <string name="geofences_use_center">Взять центр карты</string>
+    <string name="geofences_write_failed">База отказала в изменении зоны.</string>
+
+    <!-- Transparent family activity log. -->
+    <string name="activity_log_open">Журнал действий</string>
+    <string name="activity_log_open_note">События приватности, зон, безопасности и заряда</string>
+    <string name="activity_log_title">Журнал действий</string>
+    <string name="activity_log_refresh">Обновить</string>
+    <string name="activity_log_load_failed">Не удалось загрузить журнал. Потяните для повтора.</string>
+    <string name="activity_log_empty">Событий пока нет.</string>
+    <string name="activity_filter_all">Все</string>
+    <string name="activity_filter_privacy">Приватность</string>
+    <string name="activity_filter_zones">Зоны</string>
+    <string name="activity_filter_safety">Безопасность</string>
+    <string name="activity_filter_battery">Заряд</string>
 </resources>

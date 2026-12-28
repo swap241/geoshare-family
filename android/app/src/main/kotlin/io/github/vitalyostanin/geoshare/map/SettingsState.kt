@@ -1,6 +1,8 @@
 package io.github.vitalyostanin.geoshare.map
 
+import io.github.vitalyostanin.geoshare.collection.ActivityLogEntry
 import io.github.vitalyostanin.geoshare.collection.Constellation
+import io.github.vitalyostanin.geoshare.collection.NamedGeofence
 import io.github.vitalyostanin.geoshare.collection.SourceChoice
 import io.github.vitalyostanin.geoshare.download.DownloadNetwork
 import io.github.vitalyostanin.geoshare.download.DownloadState
@@ -111,6 +113,8 @@ data class SettingsState(
      * is used.
      */
     val searches: Map<String, Search> = emptyMap(),
+    /** Saved named family geofences (`zone_1`..`zone_5`). */
+    val geofences: List<NamedGeofence> = emptyList(),
 )
 
 /** What the settings screen can ask for, as one value, and for the same reason. */
@@ -183,4 +187,12 @@ data class SettingsActions(
     val onForgetPhone: suspend (phoneId: String) -> Boolean,
     /** Whether an invitation made here still stands, as the database has it; null while unknown. */
     val invitationLive: (code: String) -> Flow<Boolean?>,
+    /** Saves a named family geofence (`zone_1`..`zone_5`) and writes an activity log entry. */
+    val geofenceActions: GeofenceActions = GeofenceActions(
+        onSave = { _, _, _, _, _, _, _ -> WriteOutcome.Refused },
+        onDelete = { _, _ -> WriteOutcome.Refused },
+    ),
+    /** Loads the newest 100 entries from `groups/{groupId}/activityLog`. */
+    val onLoadActivityLog: suspend () -> Result<List<ActivityLogEntry>> =
+        { Result.success(emptyList()) },
 )

@@ -239,6 +239,7 @@ private fun BoxScope.MapSurface(scene: MapScene) {
             followTarget = follow.target?.positionId,
             onPausedChange = { follow.paused = it },
             topCover = state.topCover,
+            geofences = scene.settings.geofences,
             onSelect = scene::select,
             onSelectGroup = state::openGroup,
             onDismiss = state::closeCard,

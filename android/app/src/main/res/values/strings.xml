@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The name of the application, which is the same in every language. -->
-    <string name="app_name" translatable="false">Geoshare</string>
+    <string name="app_name" translatable="false">KinCircle</string>
 
     <string name="sign_in_explanation">Sign in with the Google account you share your position with the group under.</string>
     <string name="sign_in_action">Sign in with Google</string>
@@ -153,8 +153,8 @@
     <string name="website_page"></string>
     <string name="licences_open">Open source licences</string>
     <string name="licences_title">Licences</string>
-    <string name="licences_intro">geoshare is distributed under the MIT licence. It includes these libraries:</string>
-    <string name="app_version" translatable="false">geoshare %1$s</string>
+    <string name="licences_intro">KinCircle (fork of geoshare) is distributed under the MIT licence. It includes these libraries:</string>
+    <string name="app_version" translatable="false">KinCircle %1$s</string>
     <string name="constellation_gps">GPS</string>
     <string name="constellation_glonass">GLONASS</string>
     <string name="constellation_galileo">Galileo</string>
@@ -708,4 +708,59 @@
     <string name="managed_lock_account_description">The member cannot sign out or switch accounts</string>
     <string name="managed_position_interval_minutes_title">Position interval, minutes</string>
     <string name="managed_position_interval_minutes_description">When set, the device collects and writes its position at least this often while nobody has the map open (1 to 20 minutes); the member cannot change it.</string>
+
+    <!-- Family safety alerts dispatched by AlertNotificationDispatcher. -->
+    <string name="alert_alarm_channel_name">Family safety alarms</string>
+    <string name="alert_alarm_channel_description">SOS check-on-me alarms from family members (bypasses Do Not Disturb when permitted)</string>
+    <string name="alert_general_channel_name">Family alerts</string>
+    <string name="alert_general_channel_description">Low battery, geofence arrival/departure, resolved SOS, and ring notices</string>
+    <string name="alert_sos_title">SOS from %1$s</string>
+    <string name="alert_sos_text_default">Asked the family to check on them</string>
+    <string name="alert_sos_resolved_title">Safe: %1$s</string>
+    <string name="alert_sos_resolved_text">%1$s marked the SOS alert as resolved</string>
+    <string name="alert_low_battery_title">Low battery: %1$s</string>
+    <string name="alert_low_battery_text">Battery is at %1$d%% and unplugged</string>
+    <string name="alert_geofence_enter_title">Arrived: %1$s</string>
+    <string name="alert_geofence_exit_title">Left: %1$s</string>
+    <string name="alert_geofence_text">%1$s · detected at %2$s</string>
+    <string name="alert_geofence_fallback_zone">Saved zone</string>
+    <string name="alert_siren_title">Phone ring from %1$s</string>
+    <string name="alert_siren_text">Requested to ring this device</string>
+    <string name="alert_in_group_suffix">%1$s · %2$s</string>
+
+    <!-- Named family geofences (zone_1..zone_5). -->
+    <string name="geofences_open">Saved zones</string>
+    <string name="geofences_open_note">%1$d / %2$d zones active for arrival and departure alerts</string>
+    <string name="geofences_title">Saved zones (%1$d / %2$d)</string>
+    <string name="geofences_hint">Up to 5 shared zones. Alerts are suppressed while location sharing is paused.</string>
+    <string name="geofences_empty">No saved zones yet.</string>
+    <string name="geofences_row_subtitle">Radius: %1$d m</string>
+    <string name="geofences_add">Add zone</string>
+    <string name="geofences_edit">Edit</string>
+    <string name="geofences_delete">Delete</string>
+    <string name="geofences_delete_title">Delete "%1$s"?</string>
+    <string name="geofences_delete_body">This removes the zone for everyone in the group.</string>
+    <string name="geofences_cancel">Cancel</string>
+    <string name="geofences_save">Save</string>
+    <string name="geofences_limit_reached">Maximum %1$d saved zones reached. Delete one to add another.</string>
+    <string name="geofences_editor_add_title">Add zone</string>
+    <string name="geofences_editor_edit_title">Edit zone</string>
+    <string name="geofences_name_label">Zone name</string>
+    <string name="geofences_radius_label">Radius: %1$d m</string>
+    <string name="geofences_map_hint">Tap the map to move the pin, or pan and tap Use map center.</string>
+    <string name="geofences_use_center">Use map center</string>
+    <string name="geofences_write_failed">The database refused that zone change.</string>
+
+    <!-- Transparent family activity log. -->
+    <string name="activity_log_open">Activity log</string>
+    <string name="activity_log_open_note">Recent privacy, zone, safety, and battery events</string>
+    <string name="activity_log_title">Activity log</string>
+    <string name="activity_log_refresh">Refresh</string>
+    <string name="activity_log_load_failed">Could not load the activity log. Pull to retry.</string>
+    <string name="activity_log_empty">No activity recorded yet.</string>
+    <string name="activity_filter_all">All</string>
+    <string name="activity_filter_privacy">Privacy</string>
+    <string name="activity_filter_zones">Zones</string>
+    <string name="activity_filter_safety">Safety</string>
+    <string name="activity_filter_battery">Battery</string>
 </resources>

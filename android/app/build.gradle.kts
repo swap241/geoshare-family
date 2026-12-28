@@ -106,6 +106,26 @@ val orbitsUrl: String =
         }
     }
 
+val releaseSigningVars =
+    run {
+        val path = providers.environmentVariable("KEYSTORE_PATH").orNull?.takeIf { it.isNotBlank() }
+        val storePass =
+            providers.environmentVariable("KEYSTORE_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+        val alias = providers.environmentVariable("KEY_ALIAS").orNull?.takeIf { it.isNotBlank() }
+        val keyPass =
+            providers.environmentVariable("KEY_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+        if (path != null && storePass != null && alias != null && keyPass != null) {
+            mapOf(
+                "path" to path,
+                "storePass" to storePass,
+                "alias" to alias,
+                "keyPass" to keyPass,
+            )
+        } else {
+            null
+        }
+    }
+
 // Coverage is counted only when asked for, with -Pcoverage: the agent that
 // counts it slows every test run, and an ordinary run has no use for the
 // numbers. tools/coverage.sh is what passes it.
@@ -117,7 +137,7 @@ android {
     buildToolsVersion = toolVersions.getValue("ANDROID_BUILD_TOOLS")
 
     defaultConfig {
-        applicationId = "io.github.vitalyostanin.geoshare"
+        applicationId = "app.kincircle.geoshare"
         // Android 8, for the oldest phone the invitation is tried on. Below
         // Android 10 the background location and the movement permissions do
         // not exist, and the code treats them as held there.
@@ -143,12 +163,28 @@ android {
         }
     }
 
+    signingConfigs {
+        if (releaseSigningVars != null) {
+            create("release") {
+                storeFile = file(releaseSigningVars.getValue("path"))
+                storePassword = releaseSigningVars.getValue("storePass")
+                keyAlias = releaseSigningVars.getValue("alias")
+                keyPassword = releaseSigningVars.getValue("keyPass")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             enableUnitTestCoverage = measureCoverage
         }
         release {
             isMinifyEnabled = true
+            // Leave unsigned when env vars are unset so tools/sign-release.sh
+            // always signs and verifies against android/release-fingerprints.txt.
+            if (releaseSigningVars != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -323,7 +359,7 @@ dependencies {
 // the XML twin the plugin writes by default would be a second file to attach.
 tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") {
     projectType = Component.Type.APPLICATION
-    componentName = "io.github.vitalyostanin.geoshare"
+    componentName = "app.kincircle.geoshare"
     componentVersion = appVersionName
     includeConfigs = listOf("releaseRuntimeClasspath")
     xmlOutput.convention(null as RegularFile?)

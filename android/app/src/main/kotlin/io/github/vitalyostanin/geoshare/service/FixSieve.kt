@@ -79,6 +79,8 @@ internal class FixSieve(
     private val keepTrail: (Trail) -> Unit,
     /** How long the device has been switched on. */
     private val awake: () -> Duration,
+    /** Called after a fix is accepted and written, for family geofence fallback checks. */
+    private val onFixWritten: (Fix) -> Unit = {},
 ) {
     /** The position the rules measure every fix from. */
     var lastFix: Fix? = null
@@ -372,6 +374,8 @@ internal class FixSieve(
         if (fenceMoves(fenceCentre.value, fix)) {
             fenceCentre.value = fix
         }
+
+        onFixWritten(fix)
 
         return true
     }

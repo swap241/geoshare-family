@@ -146,6 +146,22 @@ fun sirensOf(connection: GroupConnection): CollectionReference =
 fun resetsOf(connection: GroupConnection): CollectionReference =
     connection.groupDocument.collection("resets")
 
+/** Per-actor cooldown timestamps enforcing the 30s siren rate limit. */
+fun sirenCooldownsOf(connection: GroupConnection): CollectionReference =
+    connection.groupDocument.collection("sirenCooldowns")
+
+/** Spark-safe family safety/status alerts listened to by the foreground service. */
+fun alertsOf(connection: GroupConnection): CollectionReference =
+    connection.groupDocument.collection("alerts")
+
+/** Append-only audit trail for privacy, safety, battery, and zone changes. */
+fun activityLogOf(connection: GroupConnection): CollectionReference =
+    connection.groupDocument.collection("activityLog")
+
+/** Named family geofences stored under fixed slot IDs `zone_1`..`zone_5`. */
+fun geofencesOf(connection: GroupConnection): CollectionReference =
+    connection.groupDocument.collection("geofences")
+
 /**
  * What the group has settled about how its devices judge an answer.
  *
@@ -259,6 +275,12 @@ object PositionField {
 
     /** When the run of left-out answers began, by the server's clock. */
     const val LEFT_OUT_SINCE = "leftOutSince"
+
+    /** Privacy sharing mode (`exact`, `neighborhood`, or `paused`). */
+    const val GHOST_MODE = "ghostMode"
+
+    /** Timestamp until which location sharing is paused, or null when not paused. */
+    const val PAUSED_UNTIL = "pausedUntil"
 }
 
 /** The fields of a member's profile. */
@@ -345,4 +367,45 @@ object SirenField {
     const val HEARD_AT = "heardAt"
     const val STOPPED_BY = "stoppedBy"
     const val STOPPED_AT = "stoppedAt"
+}
+
+object SirenCooldownField {
+    const val LAST_SIREN_AT = "lastSirenAt"
+    const val LAST_ALERT_ID = "lastAlertId"
+}
+
+object AlertField {
+    const val TYPE = "type"
+    const val ACTOR_UID = "actorUid"
+    const val CREATED_AT = "createdAt"
+    const val MESSAGE = "message"
+    const val STATUS = "status"
+    const val LATITUDE = "latitude"
+    const val LONGITUDE = "longitude"
+    const val BATTERY_PERCENT = "batteryPercent"
+    const val ZONE_ID = "zoneId"
+    const val ZONE_NAME = "zoneName"
+    const val TARGET_UID = "targetUid"
+    const val TARGET_DEVICE_ID = "targetDeviceId"
+    const val RELATED_ALERT_ID = "relatedAlertId"
+    const val RESOLVED_BY = "resolvedBy"
+    const val RESOLVED_AT = "resolvedAt"
+}
+
+object ActivityLogField {
+    const val EVENT_TYPE = "eventType"
+    const val ACTOR_UID = "actorUid"
+    const val CREATED_AT = "createdAt"
+    const val SUMMARY = "summary"
+    const val METADATA = "metadata"
+}
+
+object GeofenceField {
+    const val NAME = "name"
+    const val LATITUDE = "latitude"
+    const val LONGITUDE = "longitude"
+    const val RADIUS_METRES = "radiusMetres"
+    const val ENABLED = "enabled"
+    const val UPDATED_BY = "updatedBy"
+    const val UPDATED_AT = "updatedAt"
 }

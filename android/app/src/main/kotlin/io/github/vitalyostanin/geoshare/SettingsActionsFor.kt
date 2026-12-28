@@ -8,6 +8,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.firebase.firestore.FirebaseFirestoreException
 import io.github.vitalyostanin.geoshare.auth.AuthState
 import io.github.vitalyostanin.geoshare.download.DownloadSetting
+import io.github.vitalyostanin.geoshare.map.GeofenceActions
 import io.github.vitalyostanin.geoshare.map.SettingsActions
 import io.github.vitalyostanin.geoshare.map.logFailure
 import io.github.vitalyostanin.geoshare.map.publishSharing
@@ -25,8 +26,10 @@ import io.github.vitalyostanin.geoshare.service.MadeInvitation
 import io.github.vitalyostanin.geoshare.service.ThemeChoice
 import io.github.vitalyostanin.geoshare.service.askReset
 import io.github.vitalyostanin.geoshare.service.callSiren
+import io.github.vitalyostanin.geoshare.service.deleteGeofence
 import io.github.vitalyostanin.geoshare.service.deviceIdOf
 import io.github.vitalyostanin.geoshare.service.endSearch
+import io.github.vitalyostanin.geoshare.service.fetchActivityLog
 import io.github.vitalyostanin.geoshare.service.forgetAidingData
 import io.github.vitalyostanin.geoshare.service.foundGroup
 import io.github.vitalyostanin.geoshare.service.invitationLive
@@ -40,6 +43,7 @@ import io.github.vitalyostanin.geoshare.service.refusedOutright
 import io.github.vitalyostanin.geoshare.service.removeFromGroup
 import io.github.vitalyostanin.geoshare.service.renameGroup
 import io.github.vitalyostanin.geoshare.service.renewSearch
+import io.github.vitalyostanin.geoshare.service.saveGeofence
 import io.github.vitalyostanin.geoshare.service.setRunning
 import io.github.vitalyostanin.geoshare.service.stopSiren
 import kotlinx.coroutines.launch
@@ -365,5 +369,38 @@ internal fun settingsActions(
         }.onFailure { refusal ->
             logFailure(MainActivity.TAG, "a search could not be ended", refusal)
         }
+    },
+    geofenceActions = GeofenceActions(
+        onSave = { zoneId, name, lat, lng, radius, enabled, isNew ->
+            activity.writeOutcome("a geofence could not be saved") {
+                saveGeofence(
+                    zoneId = zoneId,
+                    rawName = name,
+                    latitude = lat,
+                    longitude = lng,
+                    radiusMetres = radius,
+                    enabled = enabled,
+                    actorUid = current.memberId,
+                    isNew = isNew,
+                    connection = connection,
+                )
+            }
+        },
+        onDelete = { zoneId, zoneName ->
+            activity.writeOutcome("a geofence could not be deleted") {
+                deleteGeofence(
+                    zoneId = zoneId,
+                    zoneName = zoneName,
+                    actorUid = current.memberId,
+                    connection = connection,
+                )
+            }
+        },
+    ),
+    onLoadActivityLog = {
+        runCatchingFailure { fetchActivityLog(connection) }
+            .onFailure { error ->
+                logFailure(MainActivity.TAG, "could not load activity log", error)
+            }
     },
 )

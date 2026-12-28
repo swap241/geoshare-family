@@ -134,11 +134,10 @@ service cloud.firestore {
                get(path).data.renewedAt + duration.value(get(path).data.hours, 'h') > request.time;
       }
 
-      // How many people one group holds. Not a limit anybody is expected to
-      // reach: it is what keeps a stolen code, or a mistake, from growing the
-      // document without end, since a rule cannot walk a list to check it.
+      // Family fork cap: at most 6 members per group (enforced on both join
+      // and admin roster updates).
       function rosterFits() {
-        return request.resource.data.members.size() <= 50;
+        return request.resource.data.members.size() <= 6;
       }
 
       // Who may found the group of a project (ADR-0038). Until it exists the
@@ -624,9 +623,17 @@ service cloud.firestore {
                  request.resource.data.stoppedAt == request.time;
         }
 
+        // Server-side 30s cooldown on repeated siren calls to the same device.
+        function sirenCooldownReady() {
+          return !('calledAt' in resource.data) ||
+                 !(resource.data.calledAt is timestamp) ||
+                 request.time >= resource.data.calledAt + duration.value(30, 's');
+        }
+
         allow get: if mayCall();
         allow create: if mayCall() && calledNow();
-        allow update: if mayCall() && (calledNow() || heardNow() || stoppedNow());
+        allow update: if mayCall() &&
+                         ((calledNow() && sirenCooldownReady()) || heardNow() || stoppedNow());
       }
 
       match /resets/{resetId} {
@@ -958,6 +965,56 @@ service cloud.firestore {
                  permission() > request.time;
         }
 
+        function ghostModeOf(data) {
+          return data.get('ghostMode', 'exact');
+        }
+
+        function validGhostMode(data) {
+          return !('ghostMode' in data) ||
+                 data.ghostMode in ['exact', 'neighborhood', 'paused'];
+        }
+
+        function pausedUntilFits(data) {
+          return !('pausedUntil' in data) ||
+                 data.pausedUntil == null ||
+                 (data.pausedUntil is timestamp &&
+                  data.pausedUntil <= request.time + duration.value(130, 'm'));
+        }
+
+        // Firestore Rules math provides math.round/math.abs but no math.cos,
+        // so latitude quantization (cellMeters = 1000.0) is enforced here and
+        // cos(quantizedLat) longitude quantization is enforced + tested client-side.
+        function latOnNeighborhoodGrid(lat) {
+          let step = 1000.0 / 111320.0;
+          let scaled = lat / step;
+          return math.abs(scaled - math.round(scaled)) < 0.001;
+        }
+
+        function coordsHidden(data) {
+          return (!('latitude' in data) || data.latitude == null) &&
+                 (!('longitude' in data) || data.longitude == null) &&
+                 (!('accuracyMetres' in data) || data.accuracyMetres == null);
+        }
+
+        function coordsValidForGhostMode(data) {
+          let mode = ghostModeOf(data);
+          let hasNoPause = !('pausedUntil' in data) || data.pausedUntil == null;
+          return (mode == 'paused' &&
+                  'pausedUntil' in data &&
+                  data.pausedUntil is timestamp &&
+                  coordsHidden(data)) ||
+                 (mode == 'neighborhood' &&
+                  hasNoPause &&
+                  onTheGlobe(data) &&
+                  latOnNeighborhoodGrid(data.latitude) &&
+                  'accuracyMetres' in data &&
+                  data.accuracyMetres is number &&
+                  data.accuracyMetres >= 500) ||
+                 (mode == 'exact' &&
+                  hasNoPause &&
+                  onTheGlobe(data));
+        }
+
         // What a position is allowed to be. Without this a member — or an
         // account somebody else has got hold of — could put fields of any name
         // and size into their own documents, up to the megabyte a document
@@ -966,52 +1023,57 @@ service cloud.firestore {
         // The coordinates are held to the globe: the clients drop a position
         // outside it, and the rule is what keeps it from being written at all.
         function positionShape() {
-          return request.resource.data.keys()
+          let data = request.resource.data;
+          return data.keys()
                    .hasOnly(['memberId', 'latitude', 'longitude',
                              'takenAt', 'writtenAt', 'mode', 'batteryPercent', 'charging',
                              'accuracyMetres', 'foundBy', 'settling',
+                             'ghostMode', 'pausedUntil',
                              'leftOutCount', 'leftOutReason', 'leftOutSince']) &&
-                 request.resource.data.memberId == request.auth.uid &&
-                 onTheGlobe(request.resource.data) &&
-                 request.resource.data.takenAt is timestamp &&
+                 data.memberId == request.auth.uid &&
+                 validGhostMode(data) &&
+                 pausedUntilFits(data) &&
+                 coordsValidForGhostMode(data) &&
+                 data.takenAt is timestamp &&
                  // The moment the server stamped, which is the one clock the
                  // readers can trust: a device cannot claim a position is newer
                  // than it is.
-                 (!('writtenAt' in request.resource.data) ||
-                  request.resource.data.writtenAt == request.time) &&
-                 (!('mode' in request.resource.data) ||
-                  (request.resource.data.mode is string &&
-                   request.resource.data.mode.size() <= 20)) &&
-                 (!('batteryPercent' in request.resource.data) ||
-                  (request.resource.data.batteryPercent is int &&
-                   request.resource.data.batteryPercent >= 0 &&
-                   request.resource.data.batteryPercent <= 100)) &&
-                 (!('charging' in request.resource.data) ||
-                  request.resource.data.charging is bool) &&
+                 (!('writtenAt' in data) ||
+                  data.writtenAt == request.time) &&
+                 (!('mode' in data) ||
+                  (data.mode is string &&
+                   data.mode.size() <= 20)) &&
+                 (!('batteryPercent' in data) ||
+                  (data.batteryPercent is int &&
+                   data.batteryPercent >= 0 &&
+                   data.batteryPercent <= 100)) &&
+                 (!('charging' in data) ||
+                  data.charging is bool) &&
                  // How wide the provider said its answer is, which the readers
                  // draw as a circle. Held to a hundred kilometres: past that a
                  // circle stops describing a place, and a number of any size
                  // would let one device paint over the whole map.
-                 (!('accuracyMetres' in request.resource.data) ||
-                  (request.resource.data.accuracyMetres is number &&
-                   request.resource.data.accuracyMetres >= 0 &&
-                   request.resource.data.accuracyMetres <= 100000)) &&
+                 (!('accuracyMetres' in data) ||
+                  (ghostModeOf(data) == 'paused' && data.accuracyMetres == null) ||
+                  (data.accuracyMetres is number &&
+                   data.accuracyMetres >= 0 &&
+                   data.accuracyMetres <= 100000)) &&
                  // How the device says it arrived at the answer: one of the
                  // words the clients know, and a word from a build newer than
                  // a reader is shown as it came. Held to the length of a word
                  // for the same reason as the mode — a reader shows it, and a
                  // field of any size would be a sentence of somebody's
                  // choosing on everybody's card.
-                 (!('foundBy' in request.resource.data) ||
-                  (request.resource.data.foundBy is string &&
-                   request.resource.data.foundBy.size() <= 20)) &&
+                 (!('foundBy' in data) ||
+                  (data.foundBy is string &&
+                   data.foundBy.size() <= 20)) &&
                  // Whether the receiver had not settled since the device was
                  // switched on. A flag rather than the count of satellites or
                  // the seconds since the boot: the readers show a sentence,
                  // and what the limits of that window are is the device's
                  // business and changes between builds.
-                 (!('settling' in request.resource.data) ||
-                  request.resource.data.settling is bool);
+                 (!('settling' in data) ||
+                  data.settling is bool);
         }
 
         // One document at a time, and no listing of the collection. A query is
@@ -1097,6 +1159,212 @@ service cloud.firestore {
         allow read: if isMember();
         allow create, update: if ownsWatch() && watchShape();
         allow delete: if ownsWatch();
+      }
+
+      match /sirenCooldowns/{uid} {
+        // Per-actor server-clock stamp enforcing a 30s cooldown across all
+        // siren alerts written by that account. Binding lastAlertId prevents
+        // committing multiple siren alert docs inside a single batch.
+        function cooldownShape() {
+          return request.resource.data.keys().hasOnly(['lastSirenAt', 'lastAlertId']) &&
+                 request.resource.data.lastSirenAt == request.time &&
+                 request.resource.data.lastAlertId is string &&
+                 request.resource.data.lastAlertId.size() >= 1 &&
+                 request.resource.data.lastAlertId.size() <= 128;
+        }
+
+        allow get: if isMember() && (request.auth.uid == uid || isGroupAdmin());
+        allow list: if false;
+        allow create: if isMember() && request.auth.uid == uid && cooldownShape();
+        allow update: if isMember() &&
+                         request.auth.uid == uid &&
+                         cooldownShape() &&
+                         request.time >= resource.data.lastSirenAt + duration.value(30, 's');
+        allow delete: if false;
+      }
+
+      match /alerts/{alertId} {
+        // Spark-safe family alert feed listened to by the foreground service.
+        // Only allowlisted event types may be written, always stamped with the
+        // server clock and authenticated actorUid. Clients may never delete.
+        function validAlertCoords(data) {
+          let hasLat = 'latitude' in data && data.latitude != null;
+          let hasLng = 'longitude' in data && data.longitude != null;
+          return (!hasLat && !hasLng) || (hasLat && hasLng && onTheGlobe(data));
+        }
+
+        function sirenCooldownStands() {
+          let cooldown =
+            /databases/$(database)/documents/groups/$(groupId)/sirenCooldowns/$(request.auth.uid);
+          return existsAfter(cooldown) &&
+                 getAfter(cooldown).data.lastSirenAt == request.time &&
+                 getAfter(cooldown).data.lastAlertId == alertId &&
+                 (!exists(cooldown) ||
+                  request.time >= get(cooldown).data.lastSirenAt + duration.value(30, 's'));
+        }
+
+        function validAlertTypeFields(data) {
+          return (data.type == 'sos_triggered' &&
+                  data.get('status', '') == 'active') ||
+                 (data.type == 'sos_resolved' &&
+                  !('status' in data)) ||
+                 (data.type == 'low_battery' &&
+                  !('status' in data) &&
+                  'batteryPercent' in data) ||
+                 ((data.type == 'geofence_enter' || data.type == 'geofence_exit') &&
+                  !('status' in data) &&
+                  'zoneId' in data) ||
+                 (data.type == 'siren' &&
+                  !('status' in data) &&
+                  'targetUid' in data &&
+                  data.targetUid in groupMembers() &&
+                  'targetDeviceId' in data &&
+                  (isGroupAdmin() || data.targetUid == request.auth.uid) &&
+                  sirenCooldownStands());
+        }
+
+        function alertCreateShape() {
+          let data = request.resource.data;
+          return data.keys().hasOnly([
+                   'type', 'actorUid', 'createdAt', 'message', 'status',
+                   'latitude', 'longitude', 'batteryPercent',
+                   'zoneId', 'zoneName', 'targetUid', 'targetDeviceId', 'relatedAlertId',
+                 ]) &&
+                 data.actorUid == request.auth.uid &&
+                 data.createdAt == request.time &&
+                 data.type in [
+                   'sos_triggered', 'sos_resolved', 'low_battery',
+                   'geofence_enter', 'geofence_exit', 'siren',
+                 ] &&
+                 (!('message' in data) ||
+                  (data.message is string && data.message.size() <= 240)) &&
+                 validAlertCoords(data) &&
+                 (!('batteryPercent' in data) ||
+                  (data.batteryPercent is int &&
+                   data.batteryPercent >= 0 &&
+                   data.batteryPercent <= 100)) &&
+                 (!('zoneId' in data) ||
+                  (data.zoneId is string && data.zoneId.matches('^zone_[1-5]$'))) &&
+                 (!('zoneName' in data) ||
+                  (data.zoneName is string &&
+                   data.zoneName.size() >= 1 &&
+                   data.zoneName.size() <= 60)) &&
+                 (!('targetUid' in data) ||
+                  (data.targetUid is string &&
+                   data.targetUid.size() >= 1 &&
+                   data.targetUid.size() <= 128)) &&
+                 (!('targetDeviceId' in data) ||
+                  (data.targetDeviceId is string &&
+                   data.targetDeviceId.size() >= 1 &&
+                   data.targetDeviceId.size() <= longestName())) &&
+                 (!('relatedAlertId' in data) ||
+                  (data.relatedAlertId is string &&
+                   data.relatedAlertId.size() >= 1 &&
+                   data.relatedAlertId.size() <= 128)) &&
+                 validAlertTypeFields(data);
+        }
+
+        function sosResolveShape() {
+          return resource.data.type == 'sos_triggered' &&
+                 resource.data.status == 'active' &&
+                 request.resource.data.diff(resource.data).affectedKeys()
+                   .hasOnly(['status', 'resolvedBy', 'resolvedAt']) &&
+                 request.resource.data.status == 'resolved' &&
+                 request.resource.data.resolvedBy == request.auth.uid &&
+                 request.resource.data.resolvedAt == request.time;
+        }
+
+        allow read: if isMember();
+        allow create: if isMember() && alertCreateShape();
+        allow update: if isMember() && sosResolveShape();
+        allow delete: if false;
+      }
+
+      match /activityLog/{entryId} {
+        // Strictly append-only audit trail for family transparency.
+        function optionalShortString(meta, key, maxLen) {
+          return !(key in meta) || (meta[key] is string && meta[key].size() <= maxLen);
+        }
+
+        function activityMetadataFits(meta) {
+          return meta is map &&
+                 meta.size() <= 8 &&
+                 meta.keys().hasOnly([
+                   'reason', 'fromMode', 'toMode', 'pausedUntil',
+                   'batteryPercent', 'charging', 'zoneId', 'zoneName',
+                   'targetUid', 'targetDeviceId', 'alertId', 'note',
+                 ]) &&
+                 optionalShortString(meta, 'reason', 40) &&
+                 (!('fromMode' in meta) ||
+                  meta.fromMode in ['exact', 'neighborhood', 'paused']) &&
+                 (!('toMode' in meta) ||
+                  meta.toMode in ['exact', 'neighborhood', 'paused']) &&
+                 (!('pausedUntil' in meta) ||
+                  meta.pausedUntil == null ||
+                  meta.pausedUntil is timestamp) &&
+                 (!('batteryPercent' in meta) ||
+                  (meta.batteryPercent is int &&
+                   meta.batteryPercent >= 0 &&
+                   meta.batteryPercent <= 100)) &&
+                 (!('charging' in meta) || meta.charging is bool) &&
+                 (!('zoneId' in meta) ||
+                  (meta.zoneId is string && meta.zoneId.matches('^zone_[1-5]$'))) &&
+                 optionalShortString(meta, 'zoneName', 60) &&
+                 optionalShortString(meta, 'targetUid', 128) &&
+                 optionalShortString(meta, 'targetDeviceId', longestName()) &&
+                 optionalShortString(meta, 'alertId', 128) &&
+                 optionalShortString(meta, 'note', 120);
+        }
+
+        function activityLogShape() {
+          let data = request.resource.data;
+          return data.keys().hasOnly([
+                   'eventType', 'actorUid', 'createdAt', 'summary', 'metadata',
+                 ]) &&
+                 data.actorUid == request.auth.uid &&
+                 data.createdAt == request.time &&
+                 data.eventType in [
+                   'privacy_changed', 'sos_triggered', 'sos_resolved',
+                   'low_battery', 'geofence_enter', 'geofence_exit',
+                   'siren_called', 'geofence_updated', 'member_joined', 'member_removed',
+                 ] &&
+                 (!('summary' in data) ||
+                  (data.summary is string && data.summary.size() <= 160)) &&
+                 (!('metadata' in data) || activityMetadataFits(data.metadata));
+        }
+
+        allow read: if isMember();
+        allow create: if isMember() && activityLogShape();
+        allow update, delete: if false;
+      }
+
+      match /geofences/{zoneId} {
+        // Max 5 named zones enforced natively via fixed slot IDs zone_1..zone_5.
+        function validZoneId() {
+          return zoneId.matches('^zone_[1-5]$');
+        }
+
+        function geofenceShape() {
+          let data = request.resource.data;
+          return data.keys().hasOnly([
+                   'name', 'latitude', 'longitude', 'radiusMetres',
+                   'enabled', 'updatedBy', 'updatedAt',
+                 ]) &&
+                 data.name is string &&
+                 data.name.trim().size() >= 1 &&
+                 data.name.size() <= 60 &&
+                 onTheGlobe(data) &&
+                 data.radiusMetres is number &&
+                 data.radiusMetres >= 100 &&
+                 data.radiusMetres <= 2000 &&
+                 data.enabled is bool &&
+                 data.updatedBy == request.auth.uid &&
+                 data.updatedAt == request.time;
+        }
+
+        allow read: if isMember();
+        allow create, update: if isMember() && validZoneId() && geofenceShape();
+        allow delete: if isMember() && validZoneId();
       }
     }
   }

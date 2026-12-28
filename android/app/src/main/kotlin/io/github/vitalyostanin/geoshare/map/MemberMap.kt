@@ -14,6 +14,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.vitalyostanin.geoshare.BuildConfig
 import io.github.vitalyostanin.geoshare.R
+import io.github.vitalyostanin.geoshare.collection.NamedGeofence
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.maps.MapLibreMap
@@ -65,6 +66,14 @@ internal const val MEMBER_LAYER = "members"
 internal const val WIDTH_SOURCE = "width"
 internal const val WIDTH_FILL_LAYER = "width-fill"
 internal const val WIDTH_LINE_LAYER = "width-line"
+
+/** Saved family geofence circles rendered underneath markers. */
+internal const val GEOFENCE_SOURCE = "geofences"
+internal const val GEOFENCE_FILL_LAYER = "geofences-fill"
+internal const val GEOFENCE_LINE_LAYER = "geofences-line"
+private const val GEOFENCE_COLOUR = "#1E88E5"
+private const val GEOFENCE_FILL_OPACITY = 0.08f
+private const val GEOFENCE_LINE_WIDTH = 1.5f
 
 /**
  * How much of the marker's colour the fill keeps.
@@ -194,6 +203,8 @@ fun MemberMap(
     onPausedChange: (Boolean) -> Unit = {},
     /** How far down from its top the map is covered by what stands over it, in pixels. */
     topCover: Int = 0,
+    /** Saved family geofences rendered as circles beneath the markers. */
+    geofences: List<NamedGeofence> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -248,7 +259,7 @@ fun MemberMap(
     AndroidView(factory = { holder.view }, modifier = modifier) { _ ->
         holder.show(
             positions, names, faces, ownMemberId, now, soughtPhones, dark, selected, followMode,
-            followTarget, linkLost,
+            followTarget, linkLost, geofences,
         )
         holder.lookAt(focus)
     }
@@ -298,3 +309,18 @@ internal fun widthFillLayer(): FillLayer = FillLayer(WIDTH_FILL_LAYER, WIDTH_SOU
 /** The edge of the circle, which is what says where the width stops. */
 internal fun widthLineLayer(): LineLayer = LineLayer(WIDTH_LINE_LAYER, WIDTH_SOURCE)
     .withProperties(PropertyFactory.lineWidth(WIDTH_LINE_WIDTH))
+
+/** Translucent fill for enabled family geofences. */
+internal fun geofenceFillLayer(): FillLayer = FillLayer(GEOFENCE_FILL_LAYER, GEOFENCE_SOURCE)
+    .withProperties(
+        PropertyFactory.fillColor(GEOFENCE_COLOUR),
+        PropertyFactory.fillOpacity(GEOFENCE_FILL_OPACITY),
+    )
+
+/** Dashed outline for enabled family geofences. */
+internal fun geofenceLineLayer(): LineLayer = LineLayer(GEOFENCE_LINE_LAYER, GEOFENCE_SOURCE)
+    .withProperties(
+        PropertyFactory.lineColor(GEOFENCE_COLOUR),
+        PropertyFactory.lineWidth(GEOFENCE_LINE_WIDTH),
+        PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
+    )

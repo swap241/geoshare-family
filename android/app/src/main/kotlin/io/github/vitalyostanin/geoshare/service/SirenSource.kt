@@ -2,6 +2,9 @@ package io.github.vitalyostanin.geoshare.service
 
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
+import io.github.vitalyostanin.geoshare.collection.ActivityEventType
+import io.github.vitalyostanin.geoshare.collection.AlertType
+import io.github.vitalyostanin.geoshare.collection.clipActivitySummary
 import io.github.vitalyostanin.geoshare.log.AppLog
 import io.github.vitalyostanin.geoshare.map.Siren
 import io.github.vitalyostanin.geoshare.map.sirenOf
@@ -45,22 +48,65 @@ fun phoneSiren(phoneId: String, connection: GroupConnection): Flow<Siren?> =
     }.comingBack("siren", forgetting = { null })
 
 /**
- * Calls a siren on one device.
+ * Calls a siren on one device and atomically records the cooldown stamp,
+ * alert notification doc, and immutable `activityLog` entry.
  *
- * Written whole with exactly the two fields the rules allow on a call, rather
- * than merged in: a `set` this narrow also wipes any `heardAt` or `stopped*`
- * left over from a call this device already answered, so the new call starts
- * from nothing.
+ * The single batch fails atomically if the server-enforced 30s cooldown in
+ * `firestore.rules` has not elapsed on either `sirens/{phoneId}` or
+ * `sirenCooldowns/{callerId}`.
  */
-suspend fun callSiren(phoneId: String, callerId: String, connection: GroupConnection) {
-    sirensOf(connection)
-        .document(phoneId)
-        .set(
-            mapOf(
-                SirenField.CALLED_BY to callerId,
-                SirenField.CALLED_AT to FieldValue.serverTimestamp(),
+suspend fun callSiren(
+    phoneId: String,
+    callerId: String,
+    connection: GroupConnection,
+    targetLabel: String? = null,
+) {
+    val targetUid = memberIdOf(phoneId)
+    val targetDeviceId = deviceIdOf(phoneId)
+    val alertDoc = alertsOf(connection).document()
+    val logDoc = activityLogOf(connection).document()
+    val label = targetLabel?.trim()?.takeIf { it.isNotEmpty() } ?: "a family device"
+    val batch = connection.store.batch()
+
+    batch.set(
+        sirensOf(connection).document(phoneId),
+        mapOf(
+            SirenField.CALLED_BY to callerId,
+            SirenField.CALLED_AT to FieldValue.serverTimestamp(),
+        ),
+    )
+    batch.set(
+        sirenCooldownsOf(connection).document(callerId),
+        mapOf(
+            SirenCooldownField.LAST_SIREN_AT to FieldValue.serverTimestamp(),
+            SirenCooldownField.LAST_ALERT_ID to alertDoc.id,
+        ),
+    )
+    batch.set(
+        alertDoc,
+        mapOf(
+            AlertField.TYPE to AlertType.SIREN.wireName,
+            AlertField.ACTOR_UID to callerId,
+            AlertField.CREATED_AT to FieldValue.serverTimestamp(),
+            AlertField.TARGET_UID to targetUid,
+            AlertField.TARGET_DEVICE_ID to targetDeviceId,
+        ),
+    )
+    batch.set(
+        logDoc,
+        mapOf(
+            ActivityLogField.EVENT_TYPE to ActivityEventType.SIREN_CALLED.wireName,
+            ActivityLogField.ACTOR_UID to callerId,
+            ActivityLogField.CREATED_AT to FieldValue.serverTimestamp(),
+            ActivityLogField.SUMMARY to clipActivitySummary("Rang $label"),
+            ActivityLogField.METADATA to mapOf(
+                AlertField.TARGET_UID to targetUid,
+                AlertField.TARGET_DEVICE_ID to targetDeviceId,
+                "alertId" to alertDoc.id,
             ),
-        ).await()
+        ),
+    )
+    batch.commit().await()
 
     AppLog.i(TAG, "a siren has been called")
 }

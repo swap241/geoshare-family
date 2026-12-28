@@ -240,6 +240,8 @@ export const state = {
     // grey and measured from by nobody.
     falsePlaces: [],
     stopFalsePlaces: null,
+    geofences: [],
+    stopGeofences: null,
     // The invitation just made, held until the menu is closed. Nothing reads
     // it back from the database: nobody may read that collection at all.
     invitation: null,

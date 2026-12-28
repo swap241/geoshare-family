@@ -3,6 +3,7 @@ package io.github.vitalyostanin.geoshare.map
 import android.graphics.Bitmap
 import android.graphics.RectF
 import androidx.compose.runtime.remember
+import io.github.vitalyostanin.geoshare.collection.NamedGeofence
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -49,6 +50,7 @@ internal class MapHolder(val view: MapView) {
 
     /** The devices the group is looking for right now, by their `{uid}.{deviceId}`. */
     private var soughtPhones: Set<String> = emptySet()
+    private var geofences: List<NamedGeofence> = emptyList()
     private var linkLost = false
 
     /** The word a sought member's pin carries, read once from the resources. */
@@ -180,6 +182,9 @@ internal class MapHolder(val view: MapView) {
                 // Under the markers, so that a circle drawn around a member
                 // never covers the member it is about — nor the face of
                 // somebody standing inside it.
+                loaded.addSource(GeoJsonSource(GEOFENCE_SOURCE))
+                loaded.addLayerBelow(geofenceFillLayer(), MEMBER_LAYER)
+                loaded.addLayerBelow(geofenceLineLayer(), MEMBER_LAYER)
                 loaded.addSource(GeoJsonSource(WIDTH_SOURCE))
                 loaded.addLayerBelow(widthFillLayer(), MEMBER_LAYER)
                 loaded.addLayerBelow(widthLineLayer(), MEMBER_LAYER)
@@ -207,8 +212,10 @@ internal class MapHolder(val view: MapView) {
         followMode: FollowMode,
         followTarget: String?,
         linkLost: Boolean,
+        geofences: List<NamedGeofence> = emptyList(),
     ) {
         members = positions
+        this.geofences = geofences
         this.linkLost = linkLost
         this.names = names
         this.faces = faces
@@ -350,9 +357,28 @@ internal class MapHolder(val view: MapView) {
             icons.remove(name)
         }
 
+        drawGeofences()
         drawWidth()
         centre()
         followCamera(ready)
+    }
+
+    private fun drawGeofences() {
+        val loaded = style ?: return
+        val features =
+            geofences
+                .filter { it.enabled }
+                .map { zone ->
+                    val ring = accuracyRing(zone.latitude, zone.longitude, zone.radiusMetres)
+                    val polygon =
+                        Polygon.fromLngLats(
+                            listOf(ring.map { (lng, lat) -> Point.fromLngLat(lng, lat) }),
+                        )
+                    Feature.fromGeometry(polygon)
+                }
+
+        loaded.getSourceAs<GeoJsonSource>(GEOFENCE_SOURCE)
+            ?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     /** Drops what the follow modes remember about where they put the camera. */

@@ -48,6 +48,7 @@ import io.github.vitalyostanin.geoshare.R
 import io.github.vitalyostanin.geoshare.canChangeAccount
 import io.github.vitalyostanin.geoshare.canStopSharing
 import io.github.vitalyostanin.geoshare.collection.Constellation
+import io.github.vitalyostanin.geoshare.collection.GEOFENCE_SLOT_IDS
 import io.github.vitalyostanin.geoshare.collection.SourceChoice
 import io.github.vitalyostanin.geoshare.collection.constellationLabel
 import io.github.vitalyostanin.geoshare.collection.inOrder
@@ -223,6 +224,10 @@ fun SettingsScreen(
     onOpenLicences: () -> Unit,
     /** The screen for telling what went wrong, with the log it would send. */
     onOpenReport: () -> Unit,
+    /** Named family geofences CRUD screen (`zone_1`..`zone_5`). */
+    onOpenGeofences: () -> Unit = {},
+    /** Transparent chronological activity log screen. */
+    onOpenActivityLog: () -> Unit = {},
     /** Leaving the group, offered here while it is the only one; null while the list offers it. */
     onLeaveGroup: (() -> Unit)?,
     /** What the group shown is called, for the question signing out asks. */
@@ -267,6 +272,8 @@ fun SettingsScreen(
                 settings = settings,
                 actions = actions,
                 onOpenAccuracy = onOpenAccuracy,
+                onOpenGeofences = onOpenGeofences,
+                onOpenActivityLog = onOpenActivityLog,
                 onOpenLicences = onOpenLicences,
                 onOpenReport = onOpenReport,
                 onSignOut = { signingOut = true },
@@ -358,11 +365,33 @@ private fun SettingsLowerSections(
     settings: SettingsState,
     actions: SettingsActions,
     onOpenAccuracy: () -> Unit,
+    onOpenGeofences: () -> Unit,
+    onOpenActivityLog: () -> Unit,
     onOpenLicences: () -> Unit,
     onOpenReport: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     ThisDeviceSection(settings = settings, actions = actions)
+
+    HorizontalDivider()
+
+    SettingsNavRow(
+        title = stringResource(R.string.geofences_open),
+        subtitle = stringResource(
+            R.string.geofences_open_note,
+            settings.geofences.size,
+            GEOFENCE_SLOT_IDS.size,
+        ),
+        onOpen = onOpenGeofences,
+    )
+
+    HorizontalDivider()
+
+    SettingsNavRow(
+        title = stringResource(R.string.activity_log_open),
+        subtitle = stringResource(R.string.activity_log_open_note),
+        onOpen = onOpenActivityLog,
+    )
 
     HorizontalDivider()
 
@@ -511,6 +540,30 @@ private fun ReportRow(onOpen: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = stringResource(R.string.report_open), modifier = Modifier.weight(1f))
+
+        Text(text = "\u203A", style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+@Composable
+private fun SettingsNavRow(title: String, subtitle: String, onOpen: () -> Unit) {
+    Row(
+        modifier =
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onOpen)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         Text(text = "\u203A", style = MaterialTheme.typography.titleLarge)
     }

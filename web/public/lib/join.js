@@ -10,10 +10,10 @@ import { invitationFrom } from './membership.js';
 import { cutToLimit, trimText } from './text.js';
 
 /** The package the application is published under, for the intent link. */
-export const APP_PACKAGE = 'io.github.vitalyostanin.geoshare';
+export const APP_PACKAGE = 'app.kincircle.geoshare';
 
 /** Where "download the app" leads, and the fallback Chrome opens with no app to catch it. */
-export const RELEASES_URL = 'https://github.com/VitalyOstanin/geoshare/releases';
+export const RELEASES_URL = 'https://github.com/swap241/geoshare-family/releases';
 
 /** A caption from the link is shown as typed, but only up to this many characters. */
 const CAPTION_LIMIT = 60;
