@@ -54,7 +54,7 @@ class ProblemReportTest {
     fun `text is encoded and a space is not a plus`() {
         val draft = buildIssue("a&b c=d\nsecond line", "1.2.3", 34, "x y")
 
-        val page = "https://github.com/VitalyOstanin/geoshare/issues/new"
+        val page = "https://github.com/swap241/geoshare-family/issues/new"
 
         assertTrue(draft.url.startsWith("$page?title=a%26b%20c%3Dd&body="))
         assertFalse(draft.url.substringAfter("?").contains("+"))
