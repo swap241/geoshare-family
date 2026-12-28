@@ -131,10 +131,95 @@ fun GeofencesScreen(
     var saving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val nextSlot = remember(zones) { nextAvailableZoneSlot(zones.map { it.id }) }
-    val maxCount = GEOFENCE_SLOT_IDS.size
     val writeFailedText = stringResource(R.string.geofences_write_failed)
     val linkLostText = stringResource(R.string.link_lost_action)
 
+    fun saveDraft(updated: ZoneDraft, closeEditor: Boolean) {
+        saving = true
+        errorMessage = null
+        scope.launch {
+            val outcome = saveDraftWith(actions, updated)
+            saving = false
+            val err = outcomeErrorText(outcome, writeFailedText, linkLostText)
+            errorMessage = err
+            if (closeEditor && err == null) editing = null
+        }
+    }
+
+    GeofencesBody(
+        zones,
+        nextSlot,
+        saving,
+        errorMessage,
+        onClose,
+        onToggle = { z, on -> saveDraft(z.toDraft().copy(enabled = on), false) },
+        onEdit = { z ->
+            errorMessage = null
+            editing = z.toDraft()
+        },
+        onDelete = { deleting = it },
+        onAdd = { slot ->
+            errorMessage = null
+            editing = newZoneDraft(slot, defaultCenter ?: GeoPoint(0.0, 0.0))
+        },
+        modifier = modifier,
+    )
+    editing?.let { draft ->
+        GeofenceEditorDialog(draft, saving, errorMessage, { if (!saving) editing = null }) {
+            saveDraft(it, closeEditor = true)
+        }
+    }
+    deleting?.let { zone ->
+        GeofenceDeleteDialog(zone, saving, { if (!saving) deleting = null }) {
+            saving = true
+            errorMessage = null
+            scope.launch {
+                val outcome = actions.onDelete(zone.id, zone.name)
+                saving = false
+                deleting = null
+                errorMessage = outcomeErrorText(outcome, writeFailedText, linkLostText)
+            }
+        }
+    }
+}
+
+private suspend fun saveDraftWith(actions: GeofenceActions, d: ZoneDraft): WriteOutcome =
+    actions.onSave(d.zoneId, d.name, d.latitude, d.longitude, d.radiusMetres, d.enabled, d.isNew)
+
+private fun NamedGeofence.toDraft() = ZoneDraft(
+    zoneId = id,
+    isNew = false,
+    name = name,
+    latitude = latitude,
+    longitude = longitude,
+    radiusMetres = radiusMetres,
+    enabled = enabled,
+)
+
+private fun newZoneDraft(slot: String, center: GeoPoint) = ZoneDraft(
+    zoneId = slot,
+    isNew = true,
+    name = "",
+    latitude = center.latitude,
+    longitude = center.longitude,
+    radiusMetres = GEOFENCE_DEFAULT_RADIUS_METERS,
+    enabled = true,
+)
+
+@Composable
+private fun GeofencesBody(
+    zones: List<NamedGeofence>,
+    nextSlot: String?,
+    saving: Boolean,
+    errorMessage: String?,
+    onClose: () -> Unit,
+    onToggle: (NamedGeofence, Boolean) -> Unit,
+    onEdit: (NamedGeofence) -> Unit,
+    onDelete: (NamedGeofence) -> Unit,
+    onAdd: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val maxCount = GEOFENCE_SLOT_IDS.size
     Surface(modifier = modifier.fillMaxSize()) {
         Column(
             modifier =
@@ -144,165 +229,118 @@ fun GeofencesScreen(
         ) {
             GeofencesHeader(count = zones.size, maxCount = maxCount, onClose = onClose)
             HorizontalDivider()
-
-            Text(
-                text = stringResource(R.string.geofences_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            GeofencesNotice(errorMessage = errorMessage)
+            GeofencesList(
+                zones = zones,
+                enabled = !saving,
+                onToggle = onToggle,
+                onEdit = onEdit,
+                onDelete = onDelete,
             )
-
-            errorMessage?.let { text ->
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-
-            if (zones.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.geofences_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
-                )
-            } else {
-                zones.forEach { zone ->
-                    GeofenceRow(
-                        zone = zone,
-                        enabled = !saving,
-                        onToggle = { checked ->
-                            saving = true
-                            errorMessage = null
-                            scope.launch {
-                                val outcome =
-                                    actions.onSave(
-                                        zone.id,
-                                        zone.name,
-                                        zone.latitude,
-                                        zone.longitude,
-                                        zone.radiusMetres,
-                                        checked,
-                                        false,
-                                    )
-                                saving = false
-                                errorMessage =
-                                    outcomeErrorText(outcome, writeFailedText, linkLostText)
-                            }
-                        },
-                        onEdit = {
-                            errorMessage = null
-                            editing = ZoneDraft(
-                                zoneId = zone.id,
-                                isNew = false,
-                                name = zone.name,
-                                latitude = zone.latitude,
-                                longitude = zone.longitude,
-                                radiusMetres = zone.radiusMetres,
-                                enabled = zone.enabled,
-                            )
-                        },
-                        onDelete = { deleting = zone },
-                    )
-                    HorizontalDivider()
-                }
-            }
-
-            Button(
-                onClick = {
-                    val slot = nextSlot ?: return@Button
-                    val center = defaultCenter ?: GeoPoint(0.0, 0.0)
-                    errorMessage = null
-                    editing = ZoneDraft(
-                        zoneId = slot,
-                        isNew = true,
-                        name = "",
-                        latitude = center.latitude,
-                        longitude = center.longitude,
-                        radiusMetres = GEOFENCE_DEFAULT_RADIUS_METERS,
-                        enabled = true,
-                    )
-                },
-                enabled = nextSlot != null && !saving,
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-            ) {
-                Text(text = stringResource(R.string.geofences_add))
-            }
-
-            if (nextSlot == null) {
-                Text(
-                    text = stringResource(R.string.geofences_limit_reached, maxCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                )
-            }
+            GeofencesFooter(
+                nextSlot = nextSlot,
+                maxCount = maxCount,
+                saving = saving,
+                onAdd = onAdd,
+            )
         }
     }
+}
 
-    editing?.let { draft ->
-        GeofenceEditorDialog(
-            draft = draft,
-            saving = saving,
-            errorMessage = errorMessage,
-            onDismiss = { if (!saving) editing = null },
-            onConfirm = { updated ->
-                saving = true
-                errorMessage = null
-                scope.launch {
-                    val outcome =
-                        actions.onSave(
-                            updated.zoneId,
-                            updated.name,
-                            updated.latitude,
-                            updated.longitude,
-                            updated.radiusMetres,
-                            updated.enabled,
-                            updated.isNew,
-                        )
-                    saving = false
-                    val err = outcomeErrorText(outcome, writeFailedText, linkLostText)
-                    if (err == null) {
-                        editing = null
-                    } else {
-                        errorMessage = err
-                    }
-                }
-            },
+@Composable
+private fun GeofencesNotice(errorMessage: String?) {
+    Text(
+        text = stringResource(R.string.geofences_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+    )
+    errorMessage?.let { text ->
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }
+}
 
-    deleting?.let { zone ->
-        AlertDialog(
-            onDismissRequest = { if (!saving) deleting = null },
-            title = { Text(text = stringResource(R.string.geofences_delete_title, zone.name)) },
-            text = { Text(text = stringResource(R.string.geofences_delete_body)) },
-            confirmButton = {
-                TextButton(
-                    enabled = !saving,
-                    onClick = {
-                        saving = true
-                        errorMessage = null
-                        scope.launch {
-                            val outcome = actions.onDelete(zone.id, zone.name)
-                            saving = false
-                            deleting = null
-                            errorMessage = outcomeErrorText(outcome, writeFailedText, linkLostText)
-                        }
-                    },
-                ) {
-                    Text(text = stringResource(R.string.geofences_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(enabled = !saving, onClick = { deleting = null }) {
-                    Text(text = stringResource(R.string.geofences_cancel))
-                }
-            },
+@Composable
+private fun GeofencesList(
+    zones: List<NamedGeofence>,
+    enabled: Boolean,
+    onToggle: (NamedGeofence, Boolean) -> Unit,
+    onEdit: (NamedGeofence) -> Unit,
+    onDelete: (NamedGeofence) -> Unit,
+) {
+    if (zones.isEmpty()) {
+        Text(
+            text = stringResource(R.string.geofences_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp),
+        )
+
+        return
+    }
+    zones.forEach { zone ->
+        GeofenceRow(
+            zone = zone,
+            enabled = enabled,
+            onToggle = { checked -> onToggle(zone, checked) },
+            onEdit = { onEdit(zone) },
+            onDelete = { onDelete(zone) },
+        )
+        HorizontalDivider()
+    }
+}
+
+@Composable
+private fun GeofencesFooter(
+    nextSlot: String?,
+    maxCount: Int,
+    saving: Boolean,
+    onAdd: (String) -> Unit,
+) {
+    Button(
+        onClick = { nextSlot?.let(onAdd) },
+        enabled = nextSlot != null && !saving,
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+    ) {
+        Text(text = stringResource(R.string.geofences_add))
+    }
+    if (nextSlot == null) {
+        Text(
+            text = stringResource(R.string.geofences_limit_reached, maxCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         )
     }
+}
+
+@Composable
+private fun GeofenceDeleteDialog(
+    zone: NamedGeofence,
+    saving: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.geofences_delete_title, zone.name)) },
+        text = { Text(text = stringResource(R.string.geofences_delete_body)) },
+        confirmButton = {
+            TextButton(enabled = !saving, onClick = onConfirm) {
+                Text(text = stringResource(R.string.geofences_delete))
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !saving, onClick = onDismiss) {
+                Text(text = stringResource(R.string.geofences_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -387,99 +425,128 @@ private fun GeofenceEditorDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = stringResource(
-                        if (draft.isNew) {
-                            R.string.geofences_editor_add_title
-                        } else {
-                            R.string.geofences_editor_edit_title
-                        },
-                    ),
-                    style = MaterialTheme.typography.titleLarge,
+                GeofenceNameAndRadiusFields(
+                    isNew = draft.isNew,
+                    name = name,
+                    radius = radius,
+                    onNameChange = { name = it },
+                    onRadiusChange = { radius = it },
                 )
-
-                PresetRow(selectedName = name, onPick = { name = it })
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { if (it.length <= GEOFENCE_MAX_NAME_LENGTH) name = it },
-                    label = { Text(text = stringResource(R.string.geofences_name_label)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Text(
-                    text = stringResource(R.string.geofences_radius_label, radius.roundToInt()),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Slider(
-                    value = radius,
-                    onValueChange = { radius = it },
-                    valueRange = GEOFENCE_MIN_RADIUS_METERS.toFloat()..
-                        GEOFENCE_MAX_RADIUS_METERS.toFloat(),
-                )
-
-                Text(
-                    text = stringResource(R.string.geofences_map_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
-                    GeofencePickerMap(
-                        pin = GeoPoint(lat, lng),
-                        radiusMetres = radius.toDouble(),
-                        dark = dark,
-                        onPickPoint = { picked ->
-                            lat = picked.latitude
-                            lng = picked.longitude
-                        },
-                        onCenterChanged = { center -> mapCenter = center },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-
-                TextButton(
-                    onClick = {
+                GeofenceMapSection(
+                    pin = GeoPoint(lat, lng),
+                    radiusMetres = radius.toDouble(),
+                    dark = dark,
+                    onPickPoint = { picked ->
+                        lat = picked.latitude
+                        lng = picked.longitude
+                    },
+                    onCenterChanged = { center -> mapCenter = center },
+                    onUseCenter = {
                         lat = mapCenter.latitude
                         lng = mapCenter.longitude
                     },
-                ) {
-                    Text(text = stringResource(R.string.geofences_use_center))
-                }
-
-                errorMessage?.let { text ->
-                    Text(
-                        text = text,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(enabled = !saving, onClick = onDismiss) {
-                        Text(text = stringResource(R.string.geofences_cancel))
-                    }
-                    Button(
-                        enabled = !saving && validName != null,
-                        onClick = {
-                            onConfirm(
-                                draft.copy(
-                                    name = validName ?: return@Button,
-                                    latitude = lat,
-                                    longitude = lng,
-                                    radiusMetres = radius.toDouble(),
-                                ),
-                            )
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.geofences_save))
-                    }
-                }
+                )
+                GeofenceEditorActions(
+                    saving = saving,
+                    canSave = validName != null,
+                    errorMessage = errorMessage,
+                    onDismiss = onDismiss,
+                    onSave = {
+                        onConfirm(
+                            draft.copy(
+                                name = validName ?: return@GeofenceEditorActions,
+                                latitude = lat,
+                                longitude = lng,
+                                radiusMetres = radius.toDouble(),
+                            ),
+                        )
+                    },
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun GeofenceNameAndRadiusFields(
+    isNew: Boolean,
+    name: String,
+    radius: Float,
+    onNameChange: (String) -> Unit,
+    onRadiusChange: (Float) -> Unit,
+) {
+    val titleRes =
+        if (isNew) R.string.geofences_editor_add_title else R.string.geofences_editor_edit_title
+    Text(text = stringResource(titleRes), style = MaterialTheme.typography.titleLarge)
+    PresetRow(selectedName = name, onPick = onNameChange)
+    OutlinedTextField(
+        value = name,
+        onValueChange = { if (it.length <= GEOFENCE_MAX_NAME_LENGTH) onNameChange(it) },
+        label = { Text(text = stringResource(R.string.geofences_name_label)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        text = stringResource(R.string.geofences_radius_label, radius.roundToInt()),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Slider(
+        value = radius,
+        onValueChange = onRadiusChange,
+        valueRange = GEOFENCE_MIN_RADIUS_METERS.toFloat()..GEOFENCE_MAX_RADIUS_METERS.toFloat(),
+    )
+}
+
+@Composable
+private fun GeofenceMapSection(
+    pin: GeoPoint,
+    radiusMetres: Double,
+    dark: Boolean,
+    onPickPoint: (GeoPoint) -> Unit,
+    onCenterChanged: (GeoPoint) -> Unit,
+    onUseCenter: () -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.geofences_map_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
+        GeofencePickerMap(
+            pin = pin,
+            radiusMetres = radiusMetres,
+            dark = dark,
+            onPickPoint = onPickPoint,
+            onCenterChanged = onCenterChanged,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+    TextButton(onClick = onUseCenter) {
+        Text(text = stringResource(R.string.geofences_use_center))
+    }
+}
+
+@Composable
+private fun GeofenceEditorActions(
+    saving: Boolean,
+    canSave: Boolean,
+    errorMessage: String?,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+) {
+    errorMessage?.let { text ->
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(enabled = !saving, onClick = onDismiss) {
+            Text(text = stringResource(R.string.geofences_cancel))
+        }
+        Button(enabled = !saving && canSave, onClick = onSave) {
+            Text(text = stringResource(R.string.geofences_save))
         }
     }
 }
