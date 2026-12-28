@@ -386,10 +386,7 @@ internal fun SettingsLayers(
         now = now,
         searches = searches,
         seenAt = positions.associate { it.positionId to it.knownAt },
-        defaultZoneCenter = positions
-            .firstOrNull { it.memberId == ownMemberId }
-            .let { it ?: positions.firstOrNull() }
-            ?.let { GeoPoint(it.latitude, it.longitude) },
+        defaultZoneCenter = defaultZoneCenterOf(positions, ownMemberId),
         groups = groups,
         onCloseMyPhones = { panels.myPhones = false },
         onCloseAccuracy = { panels.accuracy = false },
@@ -399,6 +396,14 @@ internal fun SettingsLayers(
         onCloseGeofences = { panels.geofences = false },
         onCloseActivityLog = { panels.activityLog = false },
     )
+}
+
+private fun defaultZoneCenterOf(
+    positions: List<MemberPosition>,
+    ownMemberId: String,
+): GeoPoint? {
+    val chosen = positions.firstOrNull { it.memberId == ownMemberId } ?: positions.firstOrNull()
+    return chosen?.let { GeoPoint(it.latitude, it.longitude) }
 }
 
 /** The dialog that gives a device or a person a name for this member alone. */
