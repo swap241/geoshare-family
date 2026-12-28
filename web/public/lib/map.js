@@ -1,7 +1,7 @@
-// The map itself: an OpenStreetMap background with one marker per member.
+// The map itself: an OpenFreeMap vector background with one marker per member.
 //
-// The same background the Android screen draws, so that a position looks the
-// same wherever it is looked at.
+// The same styles the Android screen loads, so that a position looks the same
+// wherever it is looked at.
 
 // Named exports only: the module has no default, and the parts used here are
 // the map, a marker and the zoom buttons. The card a marker opens is none of
@@ -19,6 +19,7 @@ import { Map as MapLibre, Marker, NavigationControl } from './vendor/maplibre-gl
 
 import { STALE_COLOUR, freshestOf, memberColour, pinColour } from './members.js';
 import { showFace } from './faces.js';
+import { isDarkTheme } from './theme.js';
 
 import { isGrey } from './false-places.js';
 import { clusterMembers, facesShown } from './clusters.js';
@@ -112,80 +113,76 @@ const FACE_STEP = 28;
 const FACE_INSET = 6;
 
 /**
- * Where the tiles come from. The device draws the same ones; its copy of this
- * address is `tileUrl` in android/gradle.properties, and a test holds the two
- * together.
+ * Where the vector styles come from. The device loads the same ones; its
+ * copies are `mapStyleLightUrl` and `mapStyleDarkUrl` in
+ * android/gradle.properties, and a test holds each pair together.
  */
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const MAP_STYLE_LIGHT_URL = 'https://tiles.openfreemap.org/styles/liberty';
+const MAP_STYLE_DARK_URL = 'https://tiles.openfreemap.org/styles/dark';
+
+/** Overlay GeoJSON sources re-attached after each style load. */
+const OVERLAY_SOURCES = [GEOFENCE_SOURCE, WIDTH_SOURCE];
+
+/** Overlay layers re-attached above the basemap and below DOM markers. */
+const OVERLAY_LAYERS = [
+    {
+        id: GEOFENCE_FILL_LAYER,
+        type: 'fill',
+        source: GEOFENCE_SOURCE,
+        paint: {
+            'fill-color': GEOFENCE_COLOUR,
+            'fill-opacity': GEOFENCE_FILL_OPACITY,
+        },
+    },
+    {
+        id: GEOFENCE_LINE_LAYER,
+        type: 'line',
+        source: GEOFENCE_SOURCE,
+        paint: {
+            'line-color': GEOFENCE_COLOUR,
+            'line-width': WIDTH_LINE_WIDTH,
+            'line-dasharray': [2, 2],
+        },
+    },
+    {
+        id: WIDTH_FILL_LAYER,
+        type: 'fill',
+        source: WIDTH_SOURCE,
+        paint: {
+            'fill-color': ['get', 'colour'],
+            'fill-opacity': WIDTH_FILL_OPACITY,
+        },
+    },
+    {
+        id: WIDTH_LINE_LAYER,
+        type: 'line',
+        source: WIDTH_SOURCE,
+        paint: {
+            'line-color': ['get', 'colour'],
+            'line-width': WIDTH_LINE_WIDTH,
+        },
+    },
+];
+
+function mapStyleUrl(dark) {
+    return dark ? MAP_STYLE_DARK_URL : MAP_STYLE_LIGHT_URL;
+}
 
 /**
- * The tiles, in the two shades a browser asks for.
- *
- * A tile is a picture drawn on the server, so its colours cannot be changed
- * here: a dark map is a different set of tiles rather than a setting. The
- * light ones are the ones the devices draw; the dark ones are Carto's rendering
- * of the same OpenStreetMap data, which is what makes the page at night as
- * readable as the rest of it.
+ * Switches between the light and dark vector styles when the theme changes.
+ * Overlays are re-attached by the `style.load` listener in listenToTheMap.
  */
-const STYLE = {
-    version: 8,
-    sources: {
-        osm: {
-            type: 'raster',
-            tiles: [TILE_URL],
-            tileSize: 256,
-            maxzoom: 19,
-            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        },
-        // Declared with the style rather than added to it once the map has
-        // loaded: a source put in afterwards was accepted, kept the data it was
-        // given and never went on to build anything out of it — loaded() stayed
-        // false, nothing was ever rendered from it, and no error was raised
-        // anywhere to say so. Part of the style from the start, it behaves.
-        [WIDTH_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-        [GEOFENCE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-    },
-    layers: [
-        { id: 'osm', type: 'raster', source: 'osm' },
-        {
-            id: GEOFENCE_FILL_LAYER,
-            type: 'fill',
-            source: GEOFENCE_SOURCE,
-            paint: {
-                'fill-color': GEOFENCE_COLOUR,
-                'fill-opacity': GEOFENCE_FILL_OPACITY,
-            },
-        },
-        {
-            id: GEOFENCE_LINE_LAYER,
-            type: 'line',
-            source: GEOFENCE_SOURCE,
-            paint: {
-                'line-color': GEOFENCE_COLOUR,
-                'line-width': WIDTH_LINE_WIDTH,
-                'line-dasharray': [2, 2],
-            },
-        },
-        {
-            id: WIDTH_FILL_LAYER,
-            type: 'fill',
-            source: WIDTH_SOURCE,
-            paint: {
-                'fill-color': ['get', 'colour'],
-                'fill-opacity': WIDTH_FILL_OPACITY,
-            },
-        },
-        {
-            id: WIDTH_LINE_LAYER,
-            type: 'line',
-            source: WIDTH_SOURCE,
-            paint: {
-                'line-color': ['get', 'colour'],
-                'line-width': WIDTH_LINE_WIDTH,
-            },
-        },
-    ],
-};
+export function setMapDark(view, dark) {
+    const nextStyle = mapStyleUrl(dark);
+
+    if (view.styleUrl === nextStyle) {
+        return;
+    }
+
+    view.styleUrl = nextStyle;
+    view.ringReady = false;
+    view.map.setStyle(nextStyle, { diff: false });
+}
 
 /**
  * @param element where the map is drawn
@@ -196,7 +193,8 @@ const STYLE = {
  *        never covers the very place on the map the viewer is reading
  */
 export function createMap(element, onCardChange = () => {}, cardElement) {
-    const view = newView(newMap(element), onCardChange, cardElement);
+    const styleUrl = mapStyleUrl(isDarkTheme(document.documentElement.dataset.theme ?? 'system'));
+    const view = newView(newMap(element, styleUrl), onCardChange, cardElement, styleUrl);
 
     listenToTheMap(view);
 
@@ -204,10 +202,10 @@ export function createMap(element, onCardChange = () => {}, cardElement) {
 }
 
 /** The map itself, with its controls and an ear for its errors. */
-function newMap(element) {
+function newMap(element, styleUrl) {
     const map = new MapLibre({
         container: element,
-        style: STYLE,
+        style: styleUrl,
         center: [0, 0],
         zoom: 1,
         // Nothing here is drawn in three dimensions, and a map that rotates
@@ -233,9 +231,11 @@ function newMap(element) {
 }
 
 /** What the page knows about the map beyond the map itself. */
-function newView(map, onCardChange, cardElement) {
+function newView(map, onCardChange, cardElement, styleUrl) {
     return {
         map,
+        styleUrl,
+        ringReady: false,
         markers: new Map(),
         centred: false,
         last: null,
@@ -288,24 +288,33 @@ function newView(map, onCardChange, cardElement) {
     };
 }
 
+/** Re-attaches geofence and accuracy-ring sources/layers onto the active style. */
+function attachOverlays(view) {
+    const map = view.map;
+
+    for (const sourceId of OVERLAY_SOURCES) {
+        if (!map.getSource(sourceId)) {
+            map.addSource(sourceId, { type: 'geojson', data: emptyRing() });
+        }
+    }
+
+    for (const layer of OVERLAY_LAYERS) {
+        if (!map.getLayer(layer.id)) {
+            map.addLayer(layer);
+        }
+    }
+
+    view.ringReady = true;
+    drawGeofences(view);
+    drawWidth(view);
+}
+
 /** What the map's own events change: the ring, the grouping, the pause and the card. */
 function listenToTheMap(view) {
     const map = view.map;
 
-    // The ring's source and layers come with the style; what has to wait is the
-    // drawing, because positions can arrive before the style has.
-    const ringIsReady = () => {
-        if (view.ringReady || !map.isStyleLoaded()) {
-            return;
-        }
-
-        view.ringReady = true;
-        drawGeofences(view);
-        drawWidth(view);
-    };
-
-    map.on('load', ringIsReady);
-    map.on('styledata', ringIsReady);
+    // Fires for the initial vector style and after every light/dark style swap.
+    map.on('style.load', () => attachOverlays(view));
 
     // Which members cover each other is a question about the screen, so the
     // answer changes with every zoom: a group that was one pin has to come

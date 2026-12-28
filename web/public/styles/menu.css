@@ -154,12 +154,6 @@
     filter: invert(1);
 }
 
-/* Set by whichever of the two blocks at the top of this file is in force, and
-   absent the rest of the time. */
-.maplibregl-canvas {
-    filter: var(--canvas-filter, none);
-}
-
 /* The rows of choices: the theme as three marks in the head of the account
    menu, the language as three words in the settings window. One on at a
    time, filled. */

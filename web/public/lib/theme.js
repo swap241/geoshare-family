@@ -54,3 +54,19 @@ export function applyTheme(theme, root = document.documentElement) {
         delete root.dataset.theme;
     }
 }
+
+/** Whether the resolved page theme is dark, consulting the system preference for 'system'. */
+export function isDarkTheme(
+    theme = readTheme(),
+    media = globalThis.matchMedia?.('(prefers-color-scheme: dark)'),
+) {
+    if (theme === 'dark') {
+        return true;
+    }
+
+    if (theme === 'light') {
+        return false;
+    }
+
+    return media?.matches === true;
+}

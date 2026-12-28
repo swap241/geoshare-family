@@ -70,7 +70,6 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
-import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -594,6 +593,7 @@ private class PickerMapHolder(val view: MapView) {
     private var pin = GeoPoint(0.0, 0.0)
     private var radiusMetres = GEOFENCE_DEFAULT_RADIUS_METERS
     private var dark = false
+    private var loadedStyleUrl: String? = null
     private var centred = false
     private var destroyed = false
 
@@ -614,42 +614,18 @@ private class PickerMapHolder(val view: MapView) {
                 val target = ready.cameraPosition.target ?: return@addOnCameraIdleListener
                 onCenterChanged(GeoPoint(target.latitude, target.longitude))
             }
-            ready.setStyle(Style.Builder().fromJson(STYLE_JSON)) { loaded ->
-                loaded.addSource(GeoJsonSource(PICKER_CIRCLE_SOURCE))
-                loaded.addSource(GeoJsonSource(PICKER_PIN_SOURCE))
-                loaded.addLayer(
-                    FillLayer(PICKER_FILL_LAYER, PICKER_CIRCLE_SOURCE).withProperties(
-                        PropertyFactory.fillColor(PICKER_COLOUR),
-                        PropertyFactory.fillOpacity(PICKER_FILL_OPACITY),
-                    ),
-                )
-                loaded.addLayer(
-                    LineLayer(PICKER_LINE_LAYER, PICKER_CIRCLE_SOURCE).withProperties(
-                        PropertyFactory.lineColor(PICKER_COLOUR),
-                        PropertyFactory.lineWidth(PICKER_LINE_WIDTH),
-                    ),
-                )
-                loaded.addLayer(
-                    CircleLayer(PICKER_PIN_LAYER, PICKER_PIN_SOURCE).withProperties(
-                        PropertyFactory.circleColor(PICKER_COLOUR),
-                        PropertyFactory.circleRadius(PICKER_PIN_RADIUS),
-                        PropertyFactory.circleStrokeColor("#FFFFFF"),
-                        PropertyFactory.circleStrokeWidth(2f),
-                    ),
-                )
-                style = loaded
-                paintTiles()
-                drawPreview()
-            }
+            loadStyle(ready, dark)
         }
     }
 
     fun update(nextPin: GeoPoint, nextRadius: Double, nextDark: Boolean) {
         pin = nextPin
         radiusMetres = nextRadius
-        if (nextDark != dark) {
-            dark = nextDark
-            paintTiles()
+        dark = nextDark
+        val ready = map
+        if (ready != null && mapStyleUrl(nextDark) != loadedStyleUrl) {
+            loadStyle(ready, nextDark)
+            return
         }
         drawPreview()
     }
@@ -661,13 +637,40 @@ private class PickerMapHolder(val view: MapView) {
         view.onDestroy()
     }
 
-    private fun paintTiles() {
-        style?.getLayerAs<RasterLayer>(TILE_LAYER)?.setProperties(
-            PropertyFactory.rasterBrightnessMin(if (dark) 1f else 0f),
-            PropertyFactory.rasterBrightnessMax(if (dark) 0f else 1f),
-            PropertyFactory.rasterHueRotate(if (dark) NIGHT_HUE_TURN else 0f),
-            PropertyFactory.rasterSaturation(if (dark) NIGHT_SATURATION else 0f),
-            PropertyFactory.rasterContrast(if (dark) NIGHT_CONTRAST else 0f),
+    private fun loadStyle(ready: MapLibreMap, isDark: Boolean) {
+        val url = mapStyleUrl(isDark)
+        loadedStyleUrl = url
+        style = null
+        ready.setStyle(Style.Builder().fromUri(url)) { loaded ->
+            if (destroyed || url != loadedStyleUrl) return@setStyle
+            attachLayers(loaded)
+            style = loaded
+            drawPreview()
+        }
+    }
+
+    private fun attachLayers(loaded: Style) {
+        loaded.addSource(GeoJsonSource(PICKER_CIRCLE_SOURCE))
+        loaded.addSource(GeoJsonSource(PICKER_PIN_SOURCE))
+        loaded.addLayer(
+            FillLayer(PICKER_FILL_LAYER, PICKER_CIRCLE_SOURCE).withProperties(
+                PropertyFactory.fillColor(PICKER_COLOUR),
+                PropertyFactory.fillOpacity(PICKER_FILL_OPACITY),
+            ),
+        )
+        loaded.addLayer(
+            LineLayer(PICKER_LINE_LAYER, PICKER_CIRCLE_SOURCE).withProperties(
+                PropertyFactory.lineColor(PICKER_COLOUR),
+                PropertyFactory.lineWidth(PICKER_LINE_WIDTH),
+            ),
+        )
+        loaded.addLayer(
+            CircleLayer(PICKER_PIN_LAYER, PICKER_PIN_SOURCE).withProperties(
+                PropertyFactory.circleColor(PICKER_COLOUR),
+                PropertyFactory.circleRadius(PICKER_PIN_RADIUS),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
+                PropertyFactory.circleStrokeWidth(2f),
+            ),
         )
     }
 

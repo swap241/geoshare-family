@@ -83,17 +83,6 @@
     --night-off-fill: #3a3a42;
     --night-on-off: #8d8d96;
 
-    /* A tile is a picture drawn light on somebody else's server, so a dark map
-       is either a different set of tiles or this: the picture turned over and
-       its hues put back where they were. The markers and the cards are
-       elements of the page rather than part of the canvas, so none of them is
-       touched.
-
-       The alternative was a ready-made dark style. The renderings that need no
-       key either stamp the map with a demand for one or, in the case of the
-       free vector styles tried here, never finish loading in the browser. */
-    --night-canvas: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.95);
-
     /* How far the text in a window over the map stays clear of the cross that
        closes it. The button is inset 0.4rem and is 1.75rem wide, and the
        window pads its own contents by 0.9rem, so the circle reaches 1.25rem
@@ -124,7 +113,6 @@
         --wide: var(--night-wide);
         --off-fill: var(--night-off-fill);
         --on-off: var(--night-on-off);
-        --canvas-filter: var(--night-canvas);
     }
 }
 
@@ -143,7 +131,6 @@
     --wide: var(--night-wide);
     --off-fill: var(--night-off-fill);
     --on-off: var(--night-on-off);
-    --canvas-filter: var(--night-canvas);
 }
 
 /* Light because the viewer said so: the one line the browser needs to stop

@@ -87,15 +87,9 @@ private const val WIDTH_FILL_OPACITY = 0.12f
 /** The line round the ring, in screen pixels rather than in metres. */
 private const val WIDTH_LINE_WIDTH = 1.5f
 
-/** The layer the tiles are drawn in, named in the style below. */
-internal const val TILE_LAYER = "osm"
-
-/** Half a turn of the colour wheel, which puts back what inverting took. */
-internal const val NIGHT_HUE_TURN = 180f
-
-/** Colours at night: a little of both taken out, so the map does not glare. */
-internal const val NIGHT_SATURATION = -0.35f
-internal const val NIGHT_CONTRAST = -0.15f
+/** The MapLibre style document for the current screen theme. */
+internal fun mapStyleUrl(dark: Boolean): String =
+    if (dark) BuildConfig.MAP_STYLE_DARK_URL else BuildConfig.MAP_STYLE_LIGHT_URL
 
 /** The name of the drawing a point wears, and which positions are standing at it. */
 internal const val ICON_PROPERTY = "icon"
@@ -108,32 +102,6 @@ internal const val ON_TOP_PROPERTY = "onTop"
 internal const val MEMBERS_SEPARATOR = ","
 
 /**
- * A style with nothing in it but the tiles, the same document the page loads.
- *
- * The library is built for vector tiles and takes a style rather than a tile
- * source, and stating the background once for both clients is what makes a
- * position look the same wherever it is looked at. The link in the credit is
- * quoted with apostrophes to keep the text readable here; the dialogue that
- * shows it reads either form.
- */
-internal val STYLE_JSON =
-    """
-    {
-      "version": 8,
-      "sources": {
-        "osm": {
-          "type": "raster",
-          "tiles": ["${BuildConfig.TILE_URL}"],
-          "tileSize": 256,
-          "maxzoom": 19,
-          "attribution": "© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"
-        }
-      },
-      "layers": [{ "id": "osm", "type": "raster", "source": "osm" }]
-    }
-    """.trimIndent()
-
-/**
  * A request to look at one member, rather than a statement of what is on
  * screen.
  *
@@ -144,7 +112,7 @@ internal val STYLE_JSON =
 data class MapFocus(val positionId: String, val request: Int)
 
 /**
- * The members on an OpenStreetMap background.
+ * The members on an OpenFreeMap vector background.
  *
  * A view rather than a Compose map: the drawing is the library's, and the only
  * thing that crosses the boundary is the list of points.

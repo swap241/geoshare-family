@@ -72,13 +72,16 @@ val setupPageUrl: String =
 // in the generated BuildConfig, between quotes, and in a style document that
 // is JSON, so a quote, a backslash or a space in one breaks the build far from
 // the cause.
-val tileUrl: String =
-    providers.gradleProperty("tileUrl").get().also {
-        require(
-            Regex("""^https://[^"\\\s]+$""").matches(it) &&
-                listOf("{z}", "{x}", "{y}").all(it::contains),
-        ) {
-            "tileUrl must be an https address with {z}, {x} and {y} in it, not '$it'"
+val mapStyleLightUrl: String =
+    providers.gradleProperty("mapStyleLightUrl").get().also {
+        require(Regex("""^https://[^"\\\s]+$""").matches(it)) {
+            "mapStyleLightUrl must be an https address, not '$it'"
+        }
+    }
+val mapStyleDarkUrl: String =
+    providers.gradleProperty("mapStyleDarkUrl").get().also {
+        require(Regex("""^https://[^"\\\s]+$""").matches(it)) {
+            "mapStyleDarkUrl must be an https address, not '$it'"
         }
     }
 val issuePageUrl: String =
@@ -146,7 +149,8 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         buildConfigField("String", "SETUP_PAGE_URL", "\"$setupPageUrl\"")
-        buildConfigField("String", "TILE_URL", "\"$tileUrl\"")
+        buildConfigField("String", "MAP_STYLE_LIGHT_URL", "\"$mapStyleLightUrl\"")
+        buildConfigField("String", "MAP_STYLE_DARK_URL", "\"$mapStyleDarkUrl\"")
         buildConfigField("String", "ISSUE_PAGE_URL", "\"$issuePageUrl\"")
         buildConfigField("String", "LATEST_RELEASE_URL", "\"$latestReleaseUrl\"")
         buildConfigField("String", "WEBSITE_URL", "\"$websiteUrl\"")

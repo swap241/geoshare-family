@@ -366,13 +366,41 @@ test('a search is the same red on the pin and in words, by day and by night', ()
     );
 });
 
-test('the map is drawn from the same tiles on the device and on the page', () => {
+test('the map uses the same light and dark styles on the device and on the page', () => {
     const properties = source('android/gradle.properties');
-    const [, device] = /^tileUrl=(.+)$/mu.exec(properties);
+    const [, lightDevice] = /^mapStyleLightUrl=(.+)$/mu.exec(properties);
+    const [, darkDevice] = /^mapStyleDarkUrl=(.+)$/mu.exec(properties);
 
-    const page = javascript('web/public/lib/map.js', 'TILE_URL').replaceAll("'", '');
+    const lightPage = javascript('web/public/lib/map.js', 'MAP_STYLE_LIGHT_URL').replaceAll("'", '');
+    const darkPage = javascript('web/public/lib/map.js', 'MAP_STYLE_DARK_URL').replaceAll("'", '');
 
-    assert.equal(device.trim(), page);
+    assert.equal(lightDevice.trim(), lightPage);
+    assert.equal(darkDevice.trim(), darkPage);
+});
+
+test('the hosting CSP permits the configured map style origins', () => {
+    const hosting = JSON.parse(source('firebase.json')).hosting;
+    const headers = hosting.headers.find((entry) => entry.source === '**').headers;
+    const csp = headers.find((header) => header.key === 'Content-Security-Policy').value;
+    const directives = new Map(
+        csp.split(';').map((part) => {
+            const [name, ...values] = part.trim().split(/\s+/u);
+
+            return [name, values];
+        }),
+    );
+
+    const lightOrigin = new URL(
+        javascript('web/public/lib/map.js', 'MAP_STYLE_LIGHT_URL').replaceAll("'", ''),
+    ).origin;
+    const darkOrigin = new URL(
+        javascript('web/public/lib/map.js', 'MAP_STYLE_DARK_URL').replaceAll("'", ''),
+    ).origin;
+
+    for (const origin of new Set([lightOrigin, darkOrigin])) {
+        assert.ok(directives.get('img-src').includes(origin), `img-src permits ${origin}`);
+        assert.ok(directives.get('connect-src').includes(origin), `connect-src permits ${origin}`);
+    }
 });
 
 test('the page reports problems to the issue page the device is built with', () => {

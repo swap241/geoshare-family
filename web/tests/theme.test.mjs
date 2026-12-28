@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { THEME_KEY, applyTheme, readTheme, writeTheme } from '../public/lib/theme.js';
+import { THEME_KEY, applyTheme, isDarkTheme, readTheme, writeTheme } from '../public/lib/theme.js';
 
 /** A browser's store, as much of one as these functions touch. */
 const storeOf = (initial = {}) => ({
@@ -62,6 +62,14 @@ test('following the system is the absence of a statement', () => {
     applyTheme('system', root);
 
     assert.equal('theme' in root.dataset, false);
+});
+
+test('isDarkTheme resolves explicit themes and falls back to the system preference', () => {
+    assert.equal(isDarkTheme('dark', { matches: false }), true);
+    assert.equal(isDarkTheme('light', { matches: true }), false);
+    assert.equal(isDarkTheme('system', { matches: true }), true);
+    assert.equal(isDarkTheme('system', { matches: false }), false);
+    assert.equal(isDarkTheme('system', undefined), false);
 });
 
 // The page applies the theme before the first paint, from a script of its own

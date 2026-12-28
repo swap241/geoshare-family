@@ -7,7 +7,8 @@ import {
     followMode,
     stopAwaitingFollowTarget,
 } from '../lib/map-follow.js';
-import { applyTheme, readTheme, writeTheme } from '../lib/theme.js';
+import { setMapDark } from '../lib/map.js';
+import { applyTheme, isDarkTheme, readTheme, writeTheme } from '../lib/theme.js';
 import { readLanguage, writeLanguage } from '../lib/language.js';
 import { SPEAKING, WORDS } from '../lib/words.js';
 import { leave, signIn, signInReturned } from '../lib/store.js';
@@ -214,7 +215,20 @@ for (const button of elements.themeButtons) {
         applyTheme(theme);
         writeTheme(theme);
         showTheme();
+        syncMapTheme();
     });
+}
+
+globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', () => {
+    if (theme === 'system') {
+        syncMapTheme();
+    }
+});
+
+function syncMapTheme() {
+    if (state.view) {
+        setMapDark(state.view, isDarkTheme(theme));
+    }
 }
 
 function showTheme() {

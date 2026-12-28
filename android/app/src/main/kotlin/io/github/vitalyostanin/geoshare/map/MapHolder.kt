@@ -14,7 +14,6 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
-import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -116,8 +115,11 @@ internal class MapHolder(val view: MapView) {
 
     private var destroyed = false
 
-    /** Whether the tiles are being drawn for a dark screen. */
+    /** Whether the map uses the dark vector style. */
     private var dark = false
+
+    /** Style URL requested or loaded on the map, or null before [MapView.getMapAsync]. */
+    private var loadedStyleUrl: String? = null
 
     var onSelect: (String) -> Unit = {}
 
@@ -175,28 +177,7 @@ internal class MapHolder(val view: MapView) {
             // because regrouping under a moving finger reads as flicker.
             ready.addOnCameraIdleListener { draw() }
 
-            ready.setStyle(Style.Builder().fromJson(STYLE_JSON)) { loaded ->
-                loaded.addSource(GeoJsonSource(MEMBER_SOURCE))
-                loaded.addLayer(memberLayer())
-
-                // Under the markers, so that a circle drawn around a member
-                // never covers the member it is about — nor the face of
-                // somebody standing inside it.
-                loaded.addSource(GeoJsonSource(GEOFENCE_SOURCE))
-                loaded.addLayerBelow(geofenceFillLayer(), MEMBER_LAYER)
-                loaded.addLayerBelow(geofenceLineLayer(), MEMBER_LAYER)
-                loaded.addSource(GeoJsonSource(WIDTH_SOURCE))
-                loaded.addLayerBelow(widthFillLayer(), MEMBER_LAYER)
-                loaded.addLayerBelow(widthLineLayer(), MEMBER_LAYER)
-
-                style = loaded
-                icons.clear()
-                paintTiles()
-
-                // Positions can arrive before the style does, and the screen
-                // does not ask again until the next one.
-                draw()
-            }
+            loadStyle(ready, dark)
         }
     }
 
@@ -238,35 +219,49 @@ internal class MapHolder(val view: MapView) {
         this.followMode = followMode
         this.followTarget = followTarget
 
-        if (dark != this.dark) {
-            this.dark = dark
-            paintTiles()
+        this.dark = dark
+        val ready = map
+        if (ready != null && mapStyleUrl(dark) != loadedStyleUrl) {
+            loadStyle(ready, dark)
+            return
         }
 
         draw()
     }
 
-    /**
-     * The tiles as day or as night.
-     *
-     * The tiles themselves are drawn light on somebody else's server, and the
-     * page solves this by turning its canvas over. Here the same is asked of
-     * the drawing itself: the brightness range is given back to front, which
-     * turns light streets into dark ones, and the hue is put back where it was
-     * so that water stays blue rather than becoming orange. Only the tile
-     * layer is touched — the markers are a layer of their own, and a member's
-     * face is not to be turned inside out.
-     */
-    private fun paintTiles() {
-        val loaded = style ?: return
+    private fun loadStyle(ready: MapLibreMap, isDark: Boolean) {
+        val url = mapStyleUrl(isDark)
+        loadedStyleUrl = url
+        style = null
+        icons.clear()
 
-        loaded.getLayerAs<RasterLayer>(TILE_LAYER)?.setProperties(
-            PropertyFactory.rasterBrightnessMin(if (dark) 1f else 0f),
-            PropertyFactory.rasterBrightnessMax(if (dark) 0f else 1f),
-            PropertyFactory.rasterHueRotate(if (dark) NIGHT_HUE_TURN else 0f),
-            PropertyFactory.rasterSaturation(if (dark) NIGHT_SATURATION else 0f),
-            PropertyFactory.rasterContrast(if (dark) NIGHT_CONTRAST else 0f),
-        )
+        ready.setStyle(Style.Builder().fromUri(url)) { loaded ->
+            if (destroyed || url != loadedStyleUrl) {
+                return@setStyle
+            }
+
+            attachOverlayLayers(loaded)
+            style = loaded
+            icons.clear()
+            // Positions can arrive before the style does, and the screen
+            // does not ask again until the next one.
+            draw()
+        }
+    }
+
+    private fun attachOverlayLayers(loaded: Style) {
+        loaded.addSource(GeoJsonSource(MEMBER_SOURCE))
+        loaded.addLayer(memberLayer())
+
+        // Under the markers, so that a circle drawn around a member
+        // never covers the member it is about — nor the face of
+        // somebody standing inside it.
+        loaded.addSource(GeoJsonSource(GEOFENCE_SOURCE))
+        loaded.addLayerBelow(geofenceFillLayer(), MEMBER_LAYER)
+        loaded.addLayerBelow(geofenceLineLayer(), MEMBER_LAYER)
+        loaded.addSource(GeoJsonSource(WIDTH_SOURCE))
+        loaded.addLayerBelow(widthFillLayer(), MEMBER_LAYER)
+        loaded.addLayerBelow(widthLineLayer(), MEMBER_LAYER)
     }
 
     fun lookAt(focus: MapFocus?) {
